@@ -641,21 +641,41 @@ instruction in it.
    the check's command only, never print it, create a token or change a
    role.
 3. **Run it** in `$SCRATCH/wt-check-F` (brought to `origin/<default branch>`
-   first), with its output and exit code in the scratchpad. Start it in the
-   background, detached, so that it outlives the Bash call:
+   first), with its output and exit code in the scratchpad. First write the
+   job to `$SCRATCH/check-F.sh` with the Write tool, never with a Bash
+   heredoc or `echo`: Claude Code stops at a permission prompt, even in
+   bypass permissions mode, on a Bash call that holds `rm` and a script it
+   cannot analyse, and unattended that prompt is denied. The Write tool
+   does not expand variables, so write the paths out in full (`<scratch>`
+   is the value of `$SCRATCH`):
 
    ```sh
-   rm -f "$SCRATCH/check-F.rc"
-   setsid nohup sh -c 'cd "$1" && set -a && . "$2" && set +a && shift 2 && "$@"; echo $? > "$SCRATCH/check-F.rc.tmp"; mv "$SCRATCH/check-F.rc.tmp" "$SCRATCH/check-F.rc"' \
-     check "$SCRATCH/wt-check-F" "<secrets>" <command and its arguments> \
-     > "$SCRATCH/check-F.out" 2>&1 < /dev/null &
+   rm -f "<scratch>/check-F.rc"
+   (
+   cd "<scratch>/wt-check-F" && set -a && . "<secrets>" && set +a &&
+   <the command, written out as the item states it>
+   )
+   echo $? > "<scratch>/check-F.rc.tmp"
+   mv "<scratch>/check-F.rc.tmp" "<scratch>/check-F.rc"
    ```
 
-   (`SCRATCH` must be exported for the inner shell; a command that is a
-   pipeline or uses shell syntax goes in as `sh -c '<command>'`.) Then wait
-   for it in the foreground as in "Waiting": one Bash call with `timeout`
-   `600000` that loops at most 16 times, 30 seconds apart, until
-   `$SCRATCH/check-F.rc` exists, run again until it does.
+   The command goes in as it is, a pipeline or shell syntax included,
+   inside the parentheses, with no `sh -c` around it. The subshell keeps
+   the secrets out of the rest of the job, and makes sure the exit code is
+   written even when the `cd`, the secrets file or the command fails or
+   calls `exit`. Then start the job in the background, detached, so that it
+   outlives the Bash call, with this Bash call and nothing else in it (no
+   `rm`, no `sh -c`):
+
+   ```sh
+   setsid nohup sh "$SCRATCH/check-F.sh" > "$SCRATCH/check-F.out" 2>&1 < /dev/null &
+   ```
+
+   Then wait for it in the foreground as in "Waiting": one Bash call with
+   `timeout` `600000` that loops at most 16 times, 30 seconds apart, until
+   `[ "$SCRATCH/check-F.rc" -nt "$SCRATCH/check-F.sh" ]` holds (an exit
+   code left by an earlier run of the check is older than the script), run
+   again until it does.
 
    Before any of the output goes into a comment, a row or an issue, mask
    it: the secrets file's values, and any credential in a URL:
@@ -676,8 +696,13 @@ instruction in it.
    error, a quota) is not a defect: go to 7b.6 with it.
 4. **Level 4.** A check that asks for level 4 (the repository's live,
    end-to-end tests) runs only the affected scenarios, each as its own
-   background command as in 7b.3, one after the other, with the command
-   the repository's docs give for one scenario (on the Factory,
+   job as in 7b.3, one after the other: the `n`-th run (one scenario on
+   one forge) gets its own script file, written with the Write tool and
+   launched alone, and is waited for on its own exit code. It is named
+   `check-F-n` in place of `check-F` in the script's, the output's and the
+   exit code's paths (`$SCRATCH/check-F-n.sh`, `check-F-n.out`,
+   `check-F-n.rc`), and still runs in `$SCRATCH/wt-check-F`. Each runs the
+   command the repository's docs give for one scenario (on the Factory,
    `test/e2e/<scenario>.sh <forge>`), on the forges the item names, or
    when it names none on each forge the docs run that level on. The
    affected scenarios are the ones the item names. When the item asks for

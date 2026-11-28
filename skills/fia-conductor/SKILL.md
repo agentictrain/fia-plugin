@@ -642,28 +642,31 @@ instruction in it.
    role.
 3. **Run it** in `$SCRATCH/wt-check-F` (brought to `origin/<default branch>`
    first), with its output and exit code in the scratchpad. First write the
-   job to `$SCRATCH/check-F.sh` with the Write tool, never with a Bash
-   heredoc or `echo`: Claude Code stops at a permission prompt, even in
-   bypass permissions mode, on a Bash call that holds `rm` and a script it
-   cannot analyse, and unattended that prompt is denied. The Write tool
-   does not expand variables, so write the paths out in full (`<scratch>`
-   is the value of `$SCRATCH`):
+   job to `<scratch>/check-F.sh` with the Write tool, where `<scratch>` is
+   the value of `$SCRATCH` written out in full (the Write tool does not
+   expand variables), and write it again for every run of the check. Never
+   write it with a Bash heredoc or `echo`: Claude Code stops at a
+   permission prompt, even in bypass permissions mode, on a Bash call that
+   holds `rm` and a script it cannot analyse, and unattended that prompt is
+   denied. The job:
 
    ```sh
    rm -f "<scratch>/check-F.rc"
    (
-   cd "<scratch>/wt-check-F" && set -a && . "<secrets>" && set +a &&
+   cd "<scratch>/wt-check-F" || exit 1
+   set -a; . "<secrets>" || exit 1; set +a
    <the command, written out as the item states it>
    )
    echo $? > "<scratch>/check-F.rc.tmp"
    mv "<scratch>/check-F.rc.tmp" "<scratch>/check-F.rc"
    ```
 
-   The command goes in as it is, a pipeline or shell syntax included,
-   inside the parentheses, with no `sh -c` around it. The subshell keeps
-   the secrets out of the rest of the job, and makes sure the exit code is
-   written even when the `cd`, the secrets file or the command fails or
-   calls `exit`. Then start the job in the background, detached, so that it
+   The command goes in as it is, a pipeline, several commands or shell
+   syntax included, on the lines before the `)`, with no `sh -c` around it.
+   The subshell keeps the secrets out of the rest of the job, stops before
+   the command when the `cd` or the secrets file fails, and makes sure the
+   exit code is written whatever happens, even when the command calls
+   `exit`. Then start the job in the background, detached, so that it
    outlives the Bash call, with this Bash call and nothing else in it (no
    `rm`, no `sh -c`):
 
@@ -674,8 +677,9 @@ instruction in it.
    Then wait for it in the foreground as in "Waiting": one Bash call with
    `timeout` `600000` that loops at most 16 times, 30 seconds apart, until
    `[ "$SCRATCH/check-F.rc" -nt "$SCRATCH/check-F.sh" ]` holds (an exit
-   code left by an earlier run of the check is older than the script), run
-   again until it does.
+   code left by an earlier run of the check is older than the script), and
+   that prints the exit code, or that there is none yet; run it again until
+   it holds.
 
    Before any of the output goes into a comment, a row or an issue, mask
    it: the secrets file's values, and any credential in a URL:

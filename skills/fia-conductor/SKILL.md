@@ -122,6 +122,7 @@ call prints its error JSON on stdout.
 | list open issues with label `<name>` | the same, with `--label "<name>"` | the same, with `&labels=<name, URL-encoded>` |
 | list label names | `gh label list -R "$REPO" --limit 200 --json name --jq '.[].name'` | `glab api "projects/$PROJECT_ENC/labels?per_page=100" \| jq -r '.[].name'` |
 | read an issue | `gh issue view <n> -R "$REPO" --json number,state,title,body,comments,labels` (always pass `--json`: without it `gh issue view` can fail with a Projects classic error) | `glab api "projects/$PROJECT_ENC/issues/<n>"`, and its comments: `glab api "projects/$PROJECT_ENC/issues/<n>/notes?per_page=100&sort=asc" \| jq '[.[] \| select(.system \| not) \| {id, author: .author.username, body}]'` |
+| wait for an issue to close after a merge | `for i in $(seq 6); do s=$(gh issue view <n> -R "$REPO" --json state --jq .state); [ "$s" = CLOSED ] && break; sleep 5; done; echo "$s"` | `for i in $(seq 6); do s=$(glab api "projects/$PROJECT_ENC/issues/<n>" \| jq -r .state); [ "$s" = closed ] && break; sleep 5; done; echo "$s"` |
 | add label `<l>` / remove label `<l>` | `gh issue edit <n> -R "$REPO" --add-label "<l>"` / `--remove-label "<l>"` | `glab api --method PUT "projects/$PROJECT_ENC/issues/<n>"` with `{"add_labels": "<l>"}` / `{"remove_labels": "<l>"}` |
 | comment on an issue | `gh issue comment <n> -R "$REPO" --body "<text>"` | `glab api --method POST "projects/$PROJECT_ENC/issues/<n>/notes"` with `{"body": "<text>"}` |
 | comment on an issue from a Markdown file `<md>` | `gh issue comment <n> -R "$REPO" --body-file <md>` | `jq -n --rawfile body <md> '{body: $body}' > <md>.json`, then `glab api --method POST "projects/$PROJECT_ENC/issues/<n>/notes"` with `<md>.json` |
@@ -483,16 +484,18 @@ the default branch into it. Never rebase it and never force-push:
 When every job is `success`, on self take the `:qa` gate ("The `:qa`
 gate") and keep it until step 6b releases it. Then merge ("merge a PR or
 MR"), and read the PR
-or MR back ("read a PR or MR") and the issue ("read an issue") to see their
-state. If the merge fails because the PR or MR is not mergeable (on GitHub
+or MR back ("read a PR or MR") to see its state. If the merge fails because the PR or MR is not mergeable (on GitHub
 `Pull request #<mr> is not mergeable`; check "whether a PR or MR can
 merge"), release the gate if you took it, bring the PR or MR up to date
 as at the end of step 5, and merge again once its CI is green, taking the
 gate again first.
 
-The PR or MR says `Closes #N`, so the merge closes the issue. Check that it
-did. If the issue is still open, log it and close it with a comment that
-links the PR or MR ("close an issue"). Then remove `$SCRATCH/wt-issue-N`
+The PR or MR says `Closes #N`, so the merge closes the issue, a few
+seconds after it. Check that it did with "wait for an issue to close after
+a merge", one foreground Bash call that reads it up to 6 times, 5 seconds
+apart. Only when it still prints an open state, log `#N: still open after
+merge` and close it with a comment that links the PR or MR ("close an
+issue"). Then remove `$SCRATCH/wt-issue-N`
 and the local `factory/issue-N` branch, as in "Local trees", if the run
 made them. The checkout stays as it is: do not switch or pull it.
 

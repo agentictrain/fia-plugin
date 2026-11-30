@@ -1,7 +1,7 @@
 # fia-plugin
 
 A Claude Code marketplace with one plugin, `fia`, for projects that have the
-Factory installed. It holds three skills:
+Factory installed. It holds four skills:
 
 - `fia-todo` turns a short description into an issue the Factory planner can
   plan from, with its type and `size:*` label. When the project has a context
@@ -23,6 +23,27 @@ Factory installed. It holds three skills:
   while one of the run's merges waits for its `:qa` image. It does its git
   work in worktrees under its scratchpad, so it leaves your checkout on the
   branch and commit it found, and keeps its worklog untracked in `.audit/`.
+  Each issue's agent ends by researching what went wrong on its issue, and
+  once every agent has ended the run merges those findings across issues
+  and files them through `fia-outer-loop`: its question of which findings
+  to fix is the only one the run asks.
+- `fia-outer-loop` turns what went wrong while operating the Factory into
+  filed fixes. It collects the errors, confusions and misleading docs of the
+  session (or of the latest Factory transcripts), researches each one until
+  it knows whether the fix belongs to the Factory, this plugin, the project
+  or the environment, asks which to fix, and files each through `fia-todo`.
+  It works on the Factory's own repository and on any project the Factory is
+  installed on, deriving the Factory's and the plugin's repositories rather
+  than naming them. `/fia-outer-loop <findings file>` starts from findings
+  already researched, as `fia-conductor` passes them.
+- `fia-consumer` drains the `Ready` column of the project's GitHub Project,
+  unattended. With `parallel:<n>` it takes the top `n` Ready issues as a
+  batch and runs the batch through one `fia-conductor` run, `n` issues at
+  once; without it, one issue per run. It answers the run's questions for
+  you (every finding filed, every `fia-todo` recommendation taken), stops
+  on the Factory's own repository when a merge's `:qa` image could not be
+  verified, and reports each issue with its batch, outcome and the issues
+  filed for its findings.
 
 The skills work from a clone of the project. They read the target from its
 `origin` remote and use `gh` on github.com and `glab` on any other host,

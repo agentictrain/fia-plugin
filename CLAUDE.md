@@ -41,18 +41,28 @@ call is a new row with both columns. The two tables are separate and differ.
 
 **State is files in `$SCRATCH`**, because shell state doesn't persist between
 Bash calls. `forge.env` is the shared one, written by a derivation block that
-is duplicated in every `SKILL.md`: fix it in all three. `fia-todo` adds
+is duplicated in every `SKILL.md` that has one: fix it in all of them. `fia-todo` adds
 `CHECKOUT` (read by `context-lake.sh`), `fia-conductor` appends
 `FACTORY_HOST`, `FACTORY_REPO` and `WORKLOG`, and `fia-consumer`
 `BOARD_OWNER` and `BOARD_NUMBER`, which it keeps in `consumer-board.env`
 too and adds back after each `fia-conductor` run rewrites `forge.env`.
 
-**`fia-consumer` drives the other skills.** It invokes `fia-conductor` and
-`fia-outer-loop` (a project skill of the Factory's repository, not of this
-plugin), and answers for the operator wherever `fia-outer-loop` or
-`fia-todo` would ask. A change to how those two ask (`AskUserQuestion`, the
-➡️ recommendation, the approval of a draft) is a change to what
-`fia-consumer` answers.
+**`fia-consumer` drives the other skills.** It invokes `fia-conductor` once
+per batch of Ready issues (`parallel:<n>`), and answers for the operator
+wherever `fia-outer-loop` or `fia-todo` would ask inside that run. A change
+to how those two ask (`AskUserQuestion`, the ➡️ recommendation, the
+approval of a draft) is a change to what `fia-consumer` answers.
+
+**`fia-conductor` uses parts of `fia-outer-loop`.** `fia-outer-loop` is a
+plugin skill, `fia:fia-outer-loop`, and names no repository: it derives the
+Factory's from `fia-conductor`'s "The Factory's repository" and the
+plugin's from the project's `.claude/settings.json` or the `--plugin-dir`
+clone. Each issue agent follows its "Collect and research" section (step
+7c) and writes the findings in its Step 2 return shape under
+`## Improvements`; the dispatcher merges them into a findings file and
+invokes its findings-file entry point (`/fia-outer-loop <findings file>`,
+Step 3 on). Rename those sections, the return shape or the entry point in
+both skills.
 
 **`fia-todo` discloses two branches.** `context-lake.md` is read only when
 `context-lake.sh find` reports a lake, and `riu-sizing.md` only when the target

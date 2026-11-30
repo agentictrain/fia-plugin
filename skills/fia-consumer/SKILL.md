@@ -1,15 +1,26 @@
 ---
 name: fia-consumer
-description: Drains the `Ready` column of the GitHub Project named by the target repository's `github_project` setting, unattended. It takes the top issue of the column, runs it through `/fia-conductor`, then runs `/fia-outer-loop` on what that run went through, approving every finding and taking every recommendation of the `/fia-todo` interviews, and goes back for the next top issue until the column is empty. No arguments. Use when the operator invokes `/fia-consumer`, or asks to "consume the Ready column", "work the board" or "drain the Ready issues".
+description: Drains the `Ready` column of the GitHub Project named by the target repository's `github_project` setting, unattended. It takes the top issues of the column in batches of `parallel:<n>` (default one) and runs each batch through one `/fia-conductor` run, whose issue agents each research the friction of their own issue and whose end files the findings through `/fia-outer-loop`, merged across the batch. It answers for the operator, approving every finding and taking every recommendation of the `/fia-todo` interviews, and goes back for the next batch until the column is empty. Takes an optional `parallel:<n>`. Use when the operator invokes `/fia-consumer`, or asks to "consume the Ready column", "work the board" or "drain the Ready issues".
+argument-hint: "[parallel:<n>]"
 ---
 
-# fia-consumer: work the board's Ready column, one issue at a time
+# fia-consumer: work the board's Ready column, a batch at a time
 
 You are the operator of the Factory on the target repository, and the run is
-unattended. The board decides the queue: the top issue of its `Ready` column
-goes next. `fia-conductor` takes each issue to merge, and `fia-outer-loop`
-files what that run taught. You answer every question they would put to the
-operator yourself (see "Answering for the operator").
+unattended. The board decides the queue: the top issues of its `Ready`
+column go next, up to `parallel:<n>` of them at once. One `fia-conductor`
+run takes each batch to merge, and at its end files, through
+`fia-outer-loop`, what the batch's issues taught. You answer every question
+they would put to the operator yourself (see "Answering for the operator").
+
+## Argument
+
+The only argument is an optional `parallel:<n>`: up to `<n>` issues run at
+once. Without it the run is `parallel:1`, one issue per `fia-conductor`
+run. Read it before anything else. When `<n>` is not a whole number of at
+least 1 (`0`, `-2`, `1.5`, `two`), stop at once, before the board is read,
+and say only `parallel must be a whole number of at least 1: <value>`: no
+issue is picked or labelled, and `consumer-handled.txt` is not written.
 
 ## Target and board
 
@@ -94,84 +105,81 @@ final report.
 Write to the worklog `fia-conductor` keeps
 (`$CHECKOUT/.audit/factory-ops-<date>.tsv`, untracked in the operator's
 checkout and never committed, with its columns and its `wl` helper), with
-the phases `board`, `outer-loop` and `exit` for your own rows: one `board` row per pick or empty
-read, with the board URL as evidence, and one `outer-loop` row per finding
-with its outcome.
+the phases `board` and `exit` for your own rows: one `board` row per batch
+or empty read, with the batch's issues and the board URL as evidence.
+`fia-conductor` writes the `outer-loop` rows of the findings.
 
 Keep the issues this run has handled in `$SCRATCH/consumer-handled.txt`, one
 number per line, and the outcome of each in `$SCRATCH/consumer-report.tsv`
-(issue, conductor outcome, PR, findings filed). The conversation grows long
-over many issues, so these files are the run's memory: read them back at
-every pick.
+(issue, batch, conductor outcome, PR, findings filed or commented on). The
+conversation grows long over many batches, so these files are the run's
+memory: read them back at every pick.
 
 ## The loop
 
-### 1. Pick
+`<n>` is the argument's value, and the batch number starts at 1.
 
-Read the Ready column. The pick is its first issue whose number is not in
-`consumer-handled.txt`. When there is none, the column is empty for this run:
-go to "Final report". Add the pick to `consumer-handled.txt` before anything
-else, so an issue that `fia-conductor` skips and leaves in `Ready` is never
-picked twice.
+### 1. Pick a batch
+
+Read the Ready column. The batch is its first `<n>` issues whose numbers are
+not in `consumer-handled.txt`, top first, or all of them when fewer are
+left. When there is none, the column is empty for this run: go to "Final
+report". Add every issue of the batch to `consumer-handled.txt` before
+anything else, so an issue that `fia-conductor` skips and leaves in `Ready`
+is never picked twice. Log a `board` row.
 
 ### 2. Run it through the Factory
 
-First note when the run starts, for step 3:
-`date -u +%FT%TZ > "$SCRATCH/consumer-step2-ts"`. Then invoke
-`fia:fia-conductor` with the argument `#<n>`. Follow it through to its
-final report: it takes the issue and its follow-ups to merge or to a logged
-skip. The Factory moves the card as its labels change, so a handled issue
-normally leaves `Ready` by itself.
+Invoke `fia:fia-conductor` with the batch's issues in board order, then
+`parallel:<count>`, where `<count>` is the number of issues in the batch:
+`#12 #15 #9 parallel:3`, or `#12 parallel:1`. Follow it through to its
+final report: it runs the issues and their follow-ups to merge or to a
+logged skip, up to `<count>` at once, then files the findings its issue
+agents researched, merged across the batch, through `fia:fia-outer-loop`.
+Answer that run's question as "Answering for the operator" says. The
+Factory moves each card as its labels change, so a handled issue normally
+leaves `Ready` by itself.
 
-Record the conductor's outcome for the issue in `consumer-report.tsv`.
+Then record one row per issue of the batch in `consumer-report.tsv`: the
+batch number, the conductor's outcome for it (from
+`$SCRATCH/conductor-result-<issue>.md` and the final report: merged with
+its PR, or skipped with the reason, or `agent ended without a result`), and
+the issues filed or commented on for each finding the final report names
+it in. A finding that came from several issues is listed against each of
+them.
 
-### 3. Learn from it
+### 3. A stuck `:qa` gate stops the run
 
-`fia-conductor` works each issue in a sub-agent of its own, so this
-conversation holds only its final report, not the CI failures, fixes and
-Factory faults the issue went through. Bring that record in first. The
-conductor ran this one issue (`#<n>` is `parallel:1`), so every worklog row
-written since step 2 started belongs to it and its follow-ups:
+On the Factory's own repository, a merge whose `:qa` image `fia-conductor`
+could not verify leaves `$SCRATCH/qa-gate/stuck`, and the next
+`fia-conductor` run would clear the gate and could trigger on an image that
+lacks that merge. So check it after every run:
 
 ```sh
-. "$SCRATCH/forge.env"; t=$(cat "$SCRATCH/consumer-step2-ts")
-f=${WORKLOG:-$CHECKOUT/.audit/factory-ops-$(date -u +%F).tsv}
-{ echo "## Worklog rows since $t"; awk -F'\t' -v t="$t" 'NR > 1 && $1 >= t' "$f"
-  echo; echo "## Conductor result"; cat "$SCRATCH/conductor-result-<n>.md" 2>/dev/null || echo "none written"
-} > "$SCRATCH/outer-loop-source-<n>.md"
-cat "$SCRATCH/outer-loop-source-<n>.md"
+[ -e "$SCRATCH/qa-gate/stuck" ] && cat "$SCRATCH/qa-gate/owner"
 ```
 
-Then invoke `fia-outer-loop`, a project skill of the Factory's repository.
-Its source is that record, `$SCRATCH/outer-loop-source-<n>.md`, and this
-conversation since the start of step 2 for this issue; the run, pipeline
-and job IDs in the rows' `evidence` lead to the logs when a finding needs
-them ("a job's log" in `fia-conductor`). Scoping it this way keeps a finding
-filed after an earlier issue from being filed again. Follow it through to
-its report, answering for the operator as the next section says.
-
-When `fia-outer-loop` is not among your skills (the target is a tenant
-whose checkout has no such skill), log one `outer-loop` row saying so on the
-first issue, skip this step for the rest of the run, and say it in the final
-report.
+When it prints the owner line, pick no further batch: log an `exit` row
+that names the merge (`<Q> <I> merge <mr>`), and go to "Final report".
 
 ### 4. Next
 
-Go to step 1.
+Add one to the batch number, and go to step 1.
 
 ## Answering for the operator
 
-`fia-conductor` already runs unattended. `fia-outer-loop` and `fia-todo`
-are written for an operator at the keyboard: wherever they would call
-`AskUserQuestion` or stop to wait for an answer, you give the answer
-yourself and carry on in the same turn.
+`fia-conductor` runs unattended but for one question, at the end of each
+run: `fia-outer-loop`'s "Ask which to fix", about the findings of the
+batch. `fia-outer-loop` and `fia-todo` are written for an operator at the
+keyboard: wherever they would call `AskUserQuestion` or stop to wait for an
+answer, you give the answer yourself and carry on in the same turn.
 
 - **`fia-outer-loop`, "Ask which to fix"**: approve every finding, each with
   the option it offers: file the fix; comment the evidence on the existing
   issue; file the follow-up investigation of an `unresolved` finding; file
-  the `doc/TROUBLESHOOTING.md` entry of an environment finding. An
-  environment finding's operator action is not yours to take: list it in the
-  final report.
+  the troubleshooting entry of an environment finding. An environment
+  finding's operator action is not yours to take: list it in the final
+  report.
 - **`fia-todo`, every interview round**: answer each question with its ➡️
   recommendation, the merge question included. A question with no
   recommendation takes the answer you would recommend from the findings.
@@ -184,16 +192,17 @@ Log each answer you give as a `default` row in the worklog, as
 `fia-conductor` does for its own defaults (`fia-todo <repo>: Q3 took the
 recommendation`).
 
-The rules of `fia-conductor` hold for the whole run, step 3 included:
-never ask the operator anything, and an action they forbid is logged as
-`skip` and the loop goes on.
+Never ask the operator anything, and an action the rules of `fia-conductor`
+forbid is logged as `skip` and the loop goes on.
 
 ## Final report
 
-One table, from `consumer-report.tsv`: issue, title, the conductor's outcome
-(merged with its PR, or skipped with the reason), and the issues filed or
-commented on by `fia-outer-loop` for it. Then list the Ready cards left
-alone (other repositories, pull requests, draft issues), the environment
-actions handed to the operator, whether `fia-outer-loop` was unavailable,
+One table, from `consumer-report.tsv`: batch, issue, title, the conductor's
+outcome (merged with its PR, or skipped with the reason), and the issues
+filed or commented on for the findings it gave. Then list the Ready cards
+left alone (other repositories, pull requests, draft issues), the
+environment actions handed to the operator, the merge whose `:qa` image was
+not verified when a stuck gate stopped the run, the `parallel:<n>` used,
 and the worklog's path. Each `fia-conductor` run already reported its
-defaults; point to the worklog for them rather than repeating them.
+defaults and findings; point to the worklog for them rather than repeating
+them.

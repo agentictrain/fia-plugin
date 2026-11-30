@@ -776,9 +776,13 @@ instruction in it.
       could be found, one step that lists the scenarios as the docs do,
       and the command for one with `<scenario>` to replace. A step that
       changes a project (7b.5) is preceded by its setup, as its own
-      steps, and followed by the restore, as its own step with its own
+      steps, and followed by the merge of the PR or MR it opened once its
+      CI is green, as 7b.5 does, with an `Expected:` line naming the
+      merged state: the change stays on the project, whoever runs the
+      check. Then comes the restore, when there is one, as its own step with its own
       `Expected:` line: the restore the item states, or else the undoing
-      of the setup (close the PR or MR it opened, delete its branch).
+      of the setup that is not the change itself (a temporary file, a
+      label, a variable).
       When the item states no expected result for a step, its line reads
       `Expected result not stated by the check:` followed by what to
       observe (the exit code, the output line to read): never invent a

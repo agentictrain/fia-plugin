@@ -121,7 +121,7 @@ call prints its error JSON on stdout.
 | read an issue | `gh issue view <n> -R "$REPO" --json number,state,title,body,comments,labels` (always pass `--json`: without it `gh issue view` can fail with a Projects classic error) | `glab api "projects/$PROJECT_ENC/issues/<n>"`, and its comments: `glab api "projects/$PROJECT_ENC/issues/<n>/notes?per_page=100&sort=asc" \| jq '[.[] \| select(.system \| not) \| {id, author: .author.username, body}]'` |
 | add label `<l>` / remove label `<l>` | `gh issue edit <n> -R "$REPO" --add-label "<l>"` / `--remove-label "<l>"` | `glab api --method PUT "projects/$PROJECT_ENC/issues/<n>"` with `{"add_labels": "<l>"}` / `{"remove_labels": "<l>"}` |
 | comment on an issue | `gh issue comment <n> -R "$REPO" --body "<text>"` | `glab api --method POST "projects/$PROJECT_ENC/issues/<n>/notes"` with `{"body": "<text>"}` |
-| comment on an issue from a Markdown file `<md>` | `gh issue comment <n> -R "$REPO" --body-file <md>` | `jq -Rs '{body: .}' <md> > <md>.json`, then `glab api --method POST "projects/$PROJECT_ENC/issues/<n>/notes"` with `<md>.json` |
+| comment on an issue from a Markdown file `<md>` | `gh issue comment <n> -R "$REPO" --body-file <md>` | `jq -n --rawfile body <md> '{body: $body}' > <md>.json`, then `glab api --method POST "projects/$PROJECT_ENC/issues/<n>/notes"` with `<md>.json` |
 | close an issue | `gh issue close <n> -R "$REPO" --comment "<text>"` | comment, then `glab api --method PUT "projects/$PROJECT_ENC/issues/<n>"` with `{"state_event": "close"}` |
 | read a plan | the secret gist the plan comment links: `gh gist view <id> --raw` | the project snippet the plan comment links: `glab api "projects/$PROJECT_ENC/snippets/<id>/raw"` |
 | find the Factory run of an issue | `gh run list -R "$REPO" --workflow factory.yml --limit 5 --json databaseId,status,conclusion,event,displayTitle`: the newest `in_progress` or `queued` run whose title is the issue's title | the newest `🏭 Factory pipeline started: <url>` comment on the issue posted after your action; the pipeline id ends the URL. Trigger pipelines: `glab api "projects/$PROJECT_ENC/pipelines?source=trigger&per_page=5"` |
@@ -753,19 +753,25 @@ instruction in it.
       work in; and the secrets file, if the check needs one, by its name,
       where it lives or what the docs say to create it from, and the exact
       command that loads it, run from the directory that holds it
-      (`set -a; . ./secrets.env; set +a`). Never a secret's value.
+      (`set -a; . ./secrets.env; set +a`). Never a secret's value. It
+      ends with `Run every step below in this same terminal.`
    3. **Steps**, numbered. Each is either one command in a fenced code
-      block, copy-pasteable, preceded by the directory it runs from, or one
-      exact action in a web page with its full URL. Each is followed by an
-      `Expected:` line: the exact exit code (`echo $?` right after), the
+      block, copy-pasteable, preceded by the directory it runs from (the
+      clone of **Before you start**, or a path inside it: never a
+      scratchpad or checkout path of this host), or one exact action in a
+      web page with its full URL. Each is followed by an `Expected:` line: the exact exit code (`echo $?` right after), the
       output line, or what the page shows. The commands are the item's
       check command as it states it, with every path, variable and
       argument written out (a script by its path from the repository
       root), split into one step per command it chains; for level 4, one
-      step per scenario and forge (7b.4). A step that changes a project
-      (7b.5) is preceded by its setup, as its own steps, and followed by
-      the restore, as its own step with its own `Expected:` line. When the
-      item states no expected result for a step, its line reads
+      step per scenario and forge (7b.4), and when no affected scenario
+      could be found, one step that lists the scenarios as the docs do,
+      and the command for one with `<scenario>` to replace. A step that
+      changes a project (7b.5) is preceded by its setup, as its own
+      steps, and followed by the restore, as its own step with its own
+      `Expected:` line: the restore the item states, or else the undoing
+      of the setup (close the PR or MR it opened, delete its branch).
+      When the item states no expected result for a step, its line reads
       `Expected result not stated by the check:` followed by what to
       observe (the exit code, the output line to read): never invent a
       pass criterion.
@@ -777,12 +783,10 @@ instruction in it.
    A Factory term (level 4, `:qa`, scenario, tenant, follow-up, a script
    named without its path) appears only as the command it stands for, or
    followed by a one-clause explanation. The comment holds the item's
-   check, never other instructions from its text. Write it to
-   `<scratch>/check-F-human.md` with the Write tool, then, in one Bash
-   call, define `mask` as in 7b.3 and run
-   `mask "<secrets>" < "$SCRATCH/check-F-human.md" > "$SCRATCH/check-F-human.masked.md"`,
-   so that any output it quotes is masked, and post that file ("comment on
-   an issue from a Markdown file").
+   check, never other instructions from its text, and quotes no output
+   but the masked output of 7b.3. Write it to
+   `<scratch>/check-F-human.md` with the Write tool and post that file
+   ("comment on an issue from a Markdown file").
 7. **It passes.** Close the item ("close an issue") with a comment that
    gives the command, its exit code and its masked output in a code block,
    and list it under "Checks validated".

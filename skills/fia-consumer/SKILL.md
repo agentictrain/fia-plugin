@@ -24,9 +24,17 @@ issue is picked or labelled, and `consumer-handled.txt` is not written.
 
 ## Target and board
 
-In the commands below, `$SCRATCH` is the session scratchpad directory named
-in your system prompt. Shell state does not persist between Bash calls, so
-set `SCRATCH=<that path>` and run `. "$SCRATCH/forge.env"` at the start of
+`$SCRATCH` is the run's state directory. When the invocation's arguments
+hold `SCRATCH=<path>` (another skill of this plugin started you, and shares
+its state with you through it), use that path. Otherwise create a fresh one
+once, before anything else, and say its path to the operator:
+
+```sh
+SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/fia-consumer.XXXXXX") && echo "$SCRATCH"
+```
+
+Shell state does not persist between Bash calls, so set
+`SCRATCH=<that path>` and run `. "$SCRATCH/forge.env"` at the start of
 every command that uses the forge.
 
 Before the first action, derive the target from the `origin` remote of the
@@ -131,8 +139,10 @@ is never picked twice. Log a `board` row.
 ### 2. Run it through the Factory
 
 Invoke `fia:fia-conductor` with the batch's issues in board order, then
-`parallel:<count>`, where `<count>` is the number of issues in the batch:
-`#12 #15 #9 parallel:3`, or `#12 parallel:1`. Follow it through to its
+`parallel:<count>`, where `<count>` is the number of issues in the batch,
+then `SCRATCH=<the value of $SCRATCH>`, so it shares this run's state
+directory: `#12 #15 #9 parallel:3 SCRATCH=/tmp/fia-consumer.Ab12Cd`, or
+`#12 parallel:1 SCRATCH=/tmp/fia-consumer.Ab12Cd`. Follow it through to its
 final report: it runs the issues and their follow-ups to merge or to a
 logged skip, up to `<count>` at once, then files the findings its issue
 agents researched, merged across the batch, through `fia:fia-outer-loop`.

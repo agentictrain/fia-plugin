@@ -36,9 +36,18 @@ section holds for you, the forge operations table included.
 
 ## Target and forge
 
-In the commands below, `$SCRATCH` is the session scratchpad directory named
-in your system prompt. Shell state does not persist between Bash calls, so
-set `SCRATCH=<that path>` and run `. "$SCRATCH/forge.env"` at the start of
+`$SCRATCH` is the run's state directory. When the invocation's arguments,
+or an issue agent's brief, hold `SCRATCH=<path>` (another skill of this
+plugin or the dispatcher started you, and shares its state with you through
+it), use that path. Otherwise create a fresh one
+once, before anything else, and say its path to the operator:
+
+```sh
+SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/fia-conductor.XXXXXX") && echo "$SCRATCH"
+```
+
+Shell state does not persist between Bash calls, so set
+`SCRATCH=<that path>` and run `. "$SCRATCH/forge.env"` at the start of
 every command that uses the forge.
 
 The dispatcher writes `forge.env` once. An issue agent only sources it:
@@ -160,7 +169,8 @@ GitHub twins) before you invent a workaround.
 
 ## Input
 
-The argument chooses the queue:
+The argument chooses the queue. A `SCRATCH=<path>` token in it names the
+state directory ("Target and forge") and is not part of the queue.
 
 | Argument | Queue |
 |---|---|
@@ -948,7 +958,8 @@ The dispatcher runs, in order:
    scratchpad left behind:
    `rm -rf "$SCRATCH/claims" "$SCRATCH/qa-gate" "$SCRATCH"/conductor-result-*.md "$SCRATCH/conductor-answers.md" "$SCRATCH/conductor-findings.md"`.
    Log the `start` row with the Factory's repository, `SELF`, the
-   checkout's branch and commit, and the argument.
+   checkout's branch and commit, and the argument, and `$SCRATCH`'s path
+   in its `evidence`.
 2. Read the argument ("Input"). An invalid `parallel:` stops the run here.
    Write every answer the operator gave in the invocation to
    `$SCRATCH/conductor-answers.md` (create it empty if there is none),
@@ -1003,7 +1014,8 @@ The dispatcher runs, in order:
    `$SCRATCH/conductor-findings.md` (with `none` when there are none).
    When there is at least one finding, invoke `fia:fia-outer-loop` with the
    file's absolute path as its argument (the value of `$SCRATCH` written
-   out, then `/conductor-findings.md`), and follow it through Steps 3 to 5:
+   out, then `/conductor-findings.md`), followed by
+   `SCRATCH=<the value of $SCRATCH>`, and follow it through Steps 3 to 5:
    it asks the operator which findings to fix (the one question of the run,
    see "Rules"), files each one chosen through `fia:fia-todo`, and reports.
    Log one `outer-loop` row per finding with its outcome (the issue filed or
@@ -1020,8 +1032,8 @@ step 1 (read the issue) to step 7, with the follow-ups depth first in this
 agent. Then run step 7c, write "Issue agent result" and end with its
 text.
 
-- SCRATCH=<the dispatcher's $SCRATCH>. Use it in every command, whatever
-  scratchpad your own system prompt names. forge.env in it is written:
+- SCRATCH=<the dispatcher's $SCRATCH>. Use it in every command: it is the
+  run's state directory. forge.env in it is written:
   source it, never run the derivation blocks.
 - SELF=<yes|no>. The issue is claimed for you already.
 - The operator's answers: $SCRATCH/conductor-answers.md. Read it before
@@ -1184,4 +1196,5 @@ the issues it came from, and its outcome from `fia-outer-loop`: the issue
 filed or commented on, the operator action handed over, or why it was
 skipped), or that there were no findings, the `parallel:<n>` the run
 used, the checkout's branch and commit at
-start and at exit, and the worklog's absolute path (`$WORKLOG`).
+start and at exit, the worklog's absolute path (`$WORKLOG`), and
+`$SCRATCH`'s path, which holds the check outputs and result files.

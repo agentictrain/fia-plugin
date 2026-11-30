@@ -29,9 +29,18 @@ itself: its output is issues, filed through `fia:fia-todo`.
 
 ## Target and owners
 
-In the commands below, `$SCRATCH` is the session scratchpad directory named
-in your system prompt. Shell state does not persist between Bash calls, so
-set `SCRATCH=<that path>` and run `. "$SCRATCH/forge.env"` at the start of
+`$SCRATCH` is the run's state directory. When the invocation's arguments
+hold `SCRATCH=<path>` (another skill of this plugin started you, and shares
+its state with you through it), or you are a `fia-conductor` issue agent
+with one in your brief, use that path. Otherwise create a fresh one
+once, before anything else, and say its path to the operator:
+
+```sh
+SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/fia-outer-loop.XXXXXX") && echo "$SCRATCH"
+```
+
+Shell state does not persist between Bash calls, so set
+`SCRATCH=<that path>` and run `. "$SCRATCH/forge.env"` at the start of
 every command that uses the forge.
 
 When `$SCRATCH/forge.env` already holds `FACTORY_REPO` (a `fia-conductor`
@@ -226,7 +235,9 @@ after each `fia-todo` run and before Step 5,
 For each confirmed finding, one at a time and in table order, invoke
 `fia:fia-todo` with the finding as its brief: the title, what happened, the
 root cause with its evidence, the proposed fix and the owner's repo. Name
-the target repo when it is not the current directory's. Run `fia-todo`
+the target repo when it is not the current directory's. End the brief
+with the line `SCRATCH=<the value of $SCRATCH>`, so it keeps this run's
+state directory. Run `fia-todo`
 through to its verification before starting the next finding. Its interview
 settles the details of each fix. Do not answer it from your own research.
 

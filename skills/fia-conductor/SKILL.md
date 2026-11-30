@@ -958,8 +958,9 @@ The dispatcher runs, in order:
    scratchpad left behind:
    `rm -rf "$SCRATCH/claims" "$SCRATCH/qa-gate" "$SCRATCH"/conductor-result-*.md "$SCRATCH/conductor-answers.md" "$SCRATCH/conductor-findings.md"`.
    Log the `start` row with the Factory's repository, `SELF`, the
-   checkout's branch and commit, and the argument, and `$SCRATCH`'s path
-   in its `evidence`.
+   checkout's branch and commit, the argument, and `SCRATCH=<its path>`
+   in its `evidence`, with the path written out (a `$SCRATCH` left in a
+   quoted `wl` argument is logged empty when the call does not set it).
 2. Read the argument ("Input"). An invalid `parallel:` stops the run here.
    Write every answer the operator gave in the invocation to
    `$SCRATCH/conductor-answers.md` (create it empty if there is none),

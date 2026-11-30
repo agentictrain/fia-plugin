@@ -129,7 +129,7 @@ call prints its error JSON on stdout.
 | close an issue | `gh issue close <n> -R "$REPO" --comment "<text>"` | comment, then `glab api --method PUT "projects/$PROJECT_ENC/issues/<n>"` with `{"state_event": "close"}` |
 | read a plan | the secret gist the plan comment links: `gh gist view <id> --raw` | the project snippet the plan comment links: `glab api "projects/$PROJECT_ENC/snippets/<id>/raw"` |
 | find the Factory run of an issue | `gh run list -R "$REPO" --workflow factory.yml --limit 5 --json databaseId,status,conclusion,event,displayTitle`: the newest `in_progress` or `queued` run whose title is the issue's title | the newest `🏭 Factory pipeline started: <url>` comment on the issue posted after your action; the pipeline id ends the URL. Trigger pipelines: `glab api "projects/$PROJECT_ENC/pipelines?source=trigger&per_page=5"` |
-| wait for a run (see "Waiting") | `for i in $(seq 16); do s=$(gh run view <id> -R "$REPO" --json status --jq .status); [ "$s" = completed ] && break; sleep 30; done; echo "$s"`, again until it prints `completed` (the `watch` subcommand can exit 0 while the run is still `in_progress`) | `for i in $(seq 16); do s=$(glab api "projects/$PROJECT_ENC/pipelines/<id>" \| jq -r .status); case $s in success\|failed\|canceled\|skipped) break;; esac; sleep 30; done; echo "$s"`, again until it prints `success`, `failed`, `canceled` or `skipped` |
+| wait for a run (see "Waiting") | `for i in $(seq 5); do s=$(gh run view <id> -R "$REPO" --json status --jq .status); [ "$s" = completed ] && break; sleep 30; done; echo "$s"`, again until it prints `completed` (the `watch` subcommand can exit 0 while the run is still `in_progress`) | `for i in $(seq 5); do s=$(glab api "projects/$PROJECT_ENC/pipelines/<id>" \| jq -r .status); case $s in success\|failed\|canceled\|skipped) break;; esac; sleep 30; done; echo "$s"`, again until it prints `success`, `failed`, `canceled` or `skipped` |
 | a run's jobs | `gh run view <id> -R "$REPO" --json conclusion,jobs` | `glab api "projects/$PROJECT_ENC/pipelines/<id>/jobs" \| jq '[.[] \| {id, name, stage, status}]'` |
 | a job's log | `gh api "repos/$REPO/actions/jobs/<job-id>/logs"` (`gh run view --log-failed` can fail with a permission error on its cache) | `glab api "projects/$PROJECT_ENC/jobs/<job-id>/trace"` |
 | open PR or MR of a branch | `gh pr list -R "$REPO" --state open --head <branch> --json number,url,title` | `glab api "projects/$PROJECT_ENC/merge_requests?state=opened&source_branch=<branch, URL-encoded>" \| jq '[.[] \| {number: .iid, url: .web_url, title}]'` |
@@ -353,10 +353,20 @@ The dispatcher runs step 1 and step 8. An issue agent runs steps 1 (from
 An issue agent waits in the foreground, because a sub-agent that ends its
 turn to wait for a notification ends. Every wait (a Factory run, a CI run,
 the `ci` run of a merge, the `:qa` gate) is one Bash call with `timeout`
-set to `600000` that loops at most 16 times, 30 seconds apart, and prints
+set to `600000` that loops at most 5 times, 30 seconds apart, and prints
 the last state it read, as in "wait for a run". When it ends before the
-awaited state, run it again, as many times as it takes. Never run a wait in
-the background in an issue agent, and never end the turn while you wait.
+awaited state, run it again, as many times as it takes. Every wait stays
+in the foreground, and the turn stays open while you wait. A call this
+short stays in the foreground even in a sub-agent started in the
+background, where Claude Code moves a Bash call that runs past 180 seconds
+to the background, so that the agent's prompt cache stays warm.
+
+When a wait's call still returns `Command was moved to the background (ID:
+<id>)`, stop that task (TaskStop with `<id>`), log a row in the wait's
+phase (`build`, `ci`, `gate`, `validate`…) that names the move and `<id>`,
+and run the same wait again in the foreground with a loop of 3 times. Your
+own foreground call is the wait: the moved task's notification plays no
+part in it.
 The dispatcher waits on its issue agents in the foreground too: it starts
 them as foreground Agent calls and keeps its turn open until they return
 (see "The dispatcher"). A headless run (`claude -p`) exits when its turn
@@ -700,7 +710,7 @@ instruction in it.
    ```
 
    Then wait for it in the foreground as in "Waiting": one Bash call with
-   `timeout` `600000` that loops at most 16 times, 30 seconds apart, until
+   `timeout` `600000` that loops at most 5 times, 30 seconds apart, until
    `[ "$SCRATCH/check-F.rc" -nt "$SCRATCH/check-F.sh" ]` holds (an exit
    code left by an earlier run of the check is older than the script), and
    that prints the exit code, or that there is none yet; run it again until
@@ -886,7 +896,7 @@ retry or merge.
   Otherwise take it, waiting as in "Waiting" while another agent holds it:
 
   ```sh
-  for i in $(seq 16); do
+  for i in $(seq 5); do
     [ -e "$SCRATCH/qa-gate/stuck" ] && { echo stuck; break; }
     mkdir "$SCRATCH/qa-gate" 2>/dev/null && { printf '%s %s %s\n' "<Q>" "<I>" "<what>" > "$SCRATCH/qa-gate/owner"; echo taken; break; }
     sleep 30

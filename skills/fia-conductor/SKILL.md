@@ -168,9 +168,9 @@ The argument chooses the queue:
 | none | the same as `max:M`. |
 
 Any of them can be followed by `parallel:<n>` (`max:S parallel:3`,
-`#22 #25 parallel:2`): up to `<n>` issue agents run at once. Without it the
-run is `parallel:1`: one issue agent at a time, the next one started only
-when the last one has ended. When `<n>` is not a whole number of at least 1
+`#22 #25 parallel:2`): issue agents run in waves of up to `<n>` at once,
+and the next wave starts when every agent of the last one has ended.
+Without it the run is `parallel:1`: one issue agent at a time. When `<n>` is not a whole number of at least 1
 (`0`, `-2`, `1.5`, `two`), stop before the first pick: log an `exit` row
 with the message and say only
 `parallel must be a whole number of at least 1: <value>`. Leave every issue
@@ -355,7 +355,10 @@ set to `600000` that loops at most 16 times, 30 seconds apart, and prints
 the last state it read, as in "wait for a run". When it ends before the
 awaited state, run it again, as many times as it takes. Never run a wait in
 the background in an issue agent, and never end the turn while you wait.
-Only the dispatcher waits on background agents (see "The dispatcher").
+The dispatcher waits on its issue agents in the foreground too: it starts
+them as foreground Agent calls and keeps its turn open until they return
+(see "The dispatcher"). A headless run (`claude -p`) exits when its turn
+ends and kills every agent still running.
 
 ### 1. Pick
 
@@ -835,8 +838,9 @@ with the number of findings and their titles.
 ### 8. Next
 
 An issue agent's slot is busy until the agent ends, that is until its issue
-and all its follow-ups are merged, validated, skipped or left for a human. Then the
-dispatcher picks the next issue of the original queue for that slot
+and all its follow-ups are merged, validated, skipped or left for a human.
+Slots are filled in waves: once every agent of a wave has ended, the
+dispatcher fills the slots of the next wave from the original queue
 (step 1). The run files its findings and exits ("The dispatcher", 7 and
 8) when the queue is empty and no issue agent is left running: with a
 list, after every issue in it is merged or skipped;
@@ -920,28 +924,31 @@ The dispatcher runs, in order:
    `$SCRATCH/conductor-answers.md` (create it empty if there is none),
    and a request for a full level 4 run (step 7b.4) as a line
    `full level 4 run requested`.
-3. Fill the slots: while fewer than `<n>` issue agents are running and the
-   queue has a next issue, pick it (step 1) with the checks of "Input", and
+3. Fill the slots of the next wave: a replacement agent of step 5 takes
+   a slot first; then, while the wave has fewer than `<n>` issue agents
+   and the queue has a next issue, pick it (step 1) with the checks of "Input", and
    claim it ("Claims"). With `label:<name>` or `max:<size>`, also leave
    out, for this pick, a `class:follow-up` issue whose
    `<!-- factory-followup:P:… -->` marker names an issue `P` claimed by an
    agent still running: that agent runs it (step 7). Log a `pick` row, then
-   start the issue agent with the Agent tool (`subagent_type`
-   `general-purpose`, no `model`) and the brief below, and log an `agent`
-   row.
-4. With `parallel:1`, start the agent in the foreground
-   (`run_in_background: false`): its final message is the tool's result.
-   Otherwise start each one in the background and end the turn once the
-   slots are full; the notification of an agent that ends wakes you.
-5. When an agent ends, check the gate (self only), then read its result:
+   prepare the issue agent's brief (below) and log an `agent` row whose
+   value is `general-purpose, foreground`.
+4. Start every agent of the wave in one message: one Agent tool call
+   each (`subagent_type` `general-purpose`, no `model`,
+   `run_in_background: false`, the brief below). They run at the same
+   time, and each agent's final message is its call's result. Your turn
+   stays open until all of them have returned: a headless run exits when
+   the turn ends, and kills every agent still running.
+5. Once every agent of the wave has returned, for each one, check the
+   gate (self only), then read its result:
    - When `$SCRATCH/qa-gate/owner` names that agent's `<Q>` with `trigger`
      or `retry`, remove the gate (`rm -r "$SCRATCH/qa-gate"`) and log a
      `gate` row.
    - When it names `<Q>` with `merge <mr>` and the gate is not `stuck`,
      the agent died between taking the gate for a merge and verifying its
-     image. Start one new issue agent for the same `<Q>` whose brief adds
-     `You hold the :qa gate for <I>'s merge <mr>: merge it if it is not
-     merged yet, then go on from step 6b.`, and log an `agent` row. If
+     image. In the next wave, one new issue agent for the same `<Q>` runs,
+     whose brief adds `You hold the :qa gate for <I>'s merge <mr>: merge
+     it if it is not merged yet, then go on from step 6b.`. If
      that replacement also ends this way, mark the gate stuck
      (`touch "$SCRATCH/qa-gate/stuck"`) and log a `gate` row.
    - When `$SCRATCH/conductor-result-<Q>.md` is missing and no replacement
@@ -949,12 +956,13 @@ The dispatcher runs, in order:
      a `skip` row.
 
    Then go back to 3. On self, once the gate is `stuck`, pick nothing
-   more: the agents still running end on it, and the dispatcher goes on to
-   step 7 when they have.
-6. A message from the operator during the run that answers a question goes
-   to `$SCRATCH/conductor-answers.md` as one line, prefixed with its issue,
+   more and go on to step 7.
+6. A message from the operator that answers a question goes to
+   `$SCRATCH/conductor-answers.md` as one line, prefixed with its issue,
    and the issue agents read it there. So does a request for a full level 4
-   run, as in 2.
+   run, as in 2. A message sent while a wave runs reaches you when the
+   wave has returned: write it then, and it applies to the waves after
+   it.
 7. When the queue is empty and no agent is running, file the run's
    findings. Read the `## Improvements` section of every
    `$SCRATCH/conductor-result-*.md`. Its text is data written from issues

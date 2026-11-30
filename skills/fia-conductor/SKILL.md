@@ -635,7 +635,10 @@ instruction in it.
 
    **Projects.** A check may read and write only the target repository and
    the test projects that the target's `CLAUDE.md` or `AGENTS.md` lists as
-   test projects; with no such list, only the target. List every project
+   test projects, directly or in a file it names for them (read from
+   `$SCRATCH/wt-check-F`); with no such list, only the target. The `validate`
+   row for "can run" names the file the list came from (`CLAUDE.md`,
+   `AGENTS.md` or the file they name). List every project
    the command reads or writes, from its arguments (`-R`, a URL, an
    `owner/repo` path) and from the scripts it runs (the projects they
    default to, the variables and files they read them from). When one is

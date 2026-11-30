@@ -40,7 +40,11 @@ issue back") and the table gives its GitHub and GitLab command. A new forge
 call is a new row with both columns. The tables are separate and differ.
 
 **State is files in `$SCRATCH`**, because shell state doesn't persist between
-Bash calls. `forge.env` is the shared one, written by a derivation block that
+Bash calls. A top-level run creates `$SCRATCH` fresh with
+`mktemp -d "${TMPDIR:-/tmp}/fia-<skill>.XXXXXX"`; a skill started by another
+one gets the caller's as a `SCRATCH=<path>` argument (the dispatcher passes
+it in each issue agent's brief), which is how the state below reaches it.
+`forge.env` is the shared one, written by a derivation block that
 is duplicated in every `SKILL.md` that has one: fix it in all of them.
 `fia-todo` adds `CHECKOUT` (read by `context-lake.sh`), `fia-conductor`
 appends `FACTORY_HOST`, `FACTORY_REPO` and `WORKLOG` (as `fia-outer-loop`

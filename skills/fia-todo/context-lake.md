@@ -32,7 +32,7 @@ from them, each `''` when nothing sets it:
 Single-quote each value, because it comes from the repository:
 
 ```sh
-SCRATCH=<scratchpad> bash "<this folder>/context-lake.sh" fetch '<path>' '<repo>' '<ref>'
+SCRATCH=<the value of $SCRATCH> bash "<this folder>/context-lake.sh" fetch '<path>' '<repo>' '<ref>'
 ```
 
 It fetches the version the planner would read now (the default branch's head,

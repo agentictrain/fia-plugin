@@ -43,8 +43,16 @@ below:
 
 ## Target repository
 
-In the commands below, `$SCRATCH` is the session scratchpad directory named
-in your system prompt. Shell state doesn't persist between calls, so set
+`$SCRATCH` is the run's state directory. When the invocation's arguments
+hold `SCRATCH=<path>` (another skill of this plugin started you, and shares
+its state with you through it), use that path. Otherwise create a fresh one
+once, before anything else, and say its path to the operator:
+
+```sh
+SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/fia-todo.XXXXXX") && echo "$SCRATCH"
+```
+
+Shell state does not persist between Bash calls, so set
 `SCRATCH=<that path>` at the start of every command that uses it.
 
 The target is the repository of the current directory, read from its
@@ -109,7 +117,8 @@ mentioned as `#N` in a body.
 The user's `/todo` argument (or their in-conversation ask) is a starting
 point, not the final content. Treat it the way you'd treat a one-line Slack
 message from a colleague: enough to know what they mean, not enough to file
-as-is.
+as-is. A `SCRATCH=<path>` line in it is not part of the brief: it names
+the state directory ("Target repository").
 
 ## Step 2: Enrich it
 
@@ -129,7 +138,7 @@ whatever order suits the topic:
   whether the project has one, with `context-lake.sh`, next to this file:
 
   ```sh
-  SCRATCH=<scratchpad> bash "<this skill's folder>/context-lake.sh" find
+  SCRATCH=<the value of $SCRATCH> bash "<this skill's folder>/context-lake.sh" find
   ```
 
   When it prints `no context lake configuration`, the project has none: skip

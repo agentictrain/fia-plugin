@@ -133,6 +133,7 @@ call prints its error JSON on stdout.
 | a run's jobs | `gh run view <id> -R "$REPO" --json conclusion,jobs` | `glab api "projects/$PROJECT_ENC/pipelines/<id>/jobs" \| jq '[.[] \| {id, name, stage, status}]'` |
 | a job's log | `gh api "repos/$REPO/actions/jobs/<job-id>/logs"` (`gh run view --log-failed` can fail with a permission error on its cache) | `glab api "projects/$PROJECT_ENC/jobs/<job-id>/trace"` |
 | open PR or MR of a branch | `gh pr list -R "$REPO" --state open --head <branch> --json number,url,title` | `glab api "projects/$PROJECT_ENC/merge_requests?state=opened&source_branch=<branch, URL-encoded>" \| jq '[.[] \| {number: .iid, url: .web_url, title}]'` |
+| the CI configured for PRs or MRs (after `git -C "$CHECKOUT" fetch -q origin`) | `git -C "$CHECKOUT" ls-tree --name-only origin/<default branch> .github/workflows/`, then `git -C "$CHECKOUT" show origin/<default branch>:<file>` for each file but `factory.yml`: configured when one of them has `pull_request`, `pull_request_target` or `push` under `on:` | `git -C "$CHECKOUT" show origin/<default branch>:.gitlab-ci.yml`: not configured when the file is missing, when its `workflow: rules` start a pipeline only for `$CI_PIPELINE_SOURCE == "trigger"`, or when every job in it is the Factory's `factory` job or comes from `.gitlab/factory-ci.yml` |
 | the CI runs of a PR or MR | `gh run list -R "$REPO" --branch <branch> --limit 3 --json databaseId,workflowName,status,conclusion,headSha` | `glab api "projects/$PROJECT_ENC/merge_requests/<mr>/pipelines" \| jq '[.[] \| {id, status, sha}]'` |
 | merge a PR or MR | `gh pr merge <mr> -R "$REPO" --merge` | `glab mr merge <mr> -R "$REPO" --yes --auto-merge=false` |
 | read a PR or MR | `gh pr view <mr> -R "$REPO" --json state,mergedAt,body,mergeCommit` | `glab api "projects/$PROJECT_ENC/merge_requests/<mr>" \| jq '{state, merged_at, body: .description, merge_commit_sha}'` (`state` is `merged` once merged) |
@@ -418,7 +419,15 @@ failed: go to "When the Factory fails".
 
 ### 5. Get the CI green
 
-Find the PR's or MR's CI runs ("the CI runs of a PR or MR") and wait for
+First read "the CI configured for PRs or MRs" on the default branch; it
+settles at once whether a CI run will ever start. When none is configured,
+poll for no run: log a `ci` row `#N: no CI configured` with the workflow or
+pipeline files you read as evidence, read the PR's or MR's diff against
+each of the issue's acceptance tests, and go to step 6 once "whether a PR
+or MR can merge" says it can. A diff that does not do what an acceptance
+test asks is a failing job: fix it as below, from step 2.
+
+When CI is configured, find the PR's or MR's CI runs ("the CI runs of a PR or MR") and wait for
 the newest. Read its jobs ("a run's jobs"). The repository's
 CI decides which jobs run and in what order. A job that fails may skip the
 ones after it.
@@ -481,7 +490,8 @@ the default branch into it. Never rebase it and never force-push:
 
 ### 6. Merge
 
-When every job is `success`, on self take the `:qa` gate ("The `:qa`
+When every job is `success`, or no CI is configured and the diff meets
+the acceptance tests (step 5), on self take the `:qa` gate ("The `:qa`
 gate") and keep it until step 6b releases it. Then merge ("merge a PR or
 MR"), and read the PR
 or MR back ("read a PR or MR") to see its state. If the merge fails because the PR or MR is not mergeable (on GitHub
@@ -1025,7 +1035,8 @@ each heading, `none` when it has nothing:
 ```markdown
 ## Rows
 | issue | size | parent | PR or MR | fix commits | merged |
-(one row per issue this agent handled: the queue issue and every follow-up)
+(one row per issue this agent handled: the queue issue and every follow-up;
+`no CI` under fix commits for a merge with no CI configured)
 
 ## Left open
 ## Follow-ups in another project
@@ -1146,7 +1157,8 @@ rows. Write one table, with the rows of every result in the order of their
 merge time, and one row `agent ended without a result` for each issue whose
 agent wrote none: issue, size, the parent issue for a follow-up (`—` for
 an issue of the queue), PR or MR, the fix commits you added (with one
-sentence each on what failed), and the merge time. Then list the issues left
+sentence each on what failed, and `no CI` for a merge with no CI
+configured), and the merge time. Then list the issues left
 open and why (bigger than the limit, no size label, already running, or
 skipped by this run, with the reason; with `label:<name>`, name the label), any
 follow-ups filed in another project, a section "Checks validated" with each

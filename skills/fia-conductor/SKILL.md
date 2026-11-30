@@ -1,6 +1,6 @@
 ---
 name: fia-conductor
-description: Operates the Factory on the repository of the current directory (GitHub or GitLab, read from the `origin` remote). Each issue of the queue runs in its own fresh sub-agent with its follow-ups, up to `parallel:<n>` at once (default one); on the Factory's own repository nothing is triggered while a merge of the run waits for its `:qa` image. For each issue it adds the trigger label, approves the plan, fixes the PR's or MR's CI until green, merges it, and runs the `class:follow-up` issues the build filed the same way. A `kind:check` item never goes to the Factory: it validates it on the operator's host (Docker, logins, secrets file; only the target and its listed test projects; for level 4 only the affected scenarios), closes it when it passes, runs one Bug fix when it fails, and adds `human:to-validate` only when it cannot run it or the fix fails; `human:*` items are left to a human. A fault in the Factory is fixed (own repository) or filed as a Bug (tenant). Takes issues (`#22 #25 31`), `label:<name>` or `max:<size>` (default `max:M`), and `parallel:<n>`. Works in worktrees under the scratchpad, leaves the operator's checkout as found, and keeps a TSV worklog in `.audit/`. Use when the operator invokes `/fia-conductor`, or asks to "run the factory on the backlog", "implement the open issues up to size S", "drain the issues", "validate the check items", "shepherd issue #N through the factory", or "operate the factory".
+description: Operates the Factory on the repository of the current directory (GitHub or GitLab, read from the `origin` remote). Each issue of the queue runs in its own fresh sub-agent with its follow-ups, up to `parallel:<n>` at once (default one); on the Factory's own repository nothing is triggered while a merge of the run waits for its `:qa` image. For each issue it adds the trigger label, approves the plan, fixes the PR's or MR's CI until green, merges it, and runs the `class:follow-up` issues the build filed the same way. A `kind:check` item never goes to the Factory: it validates it on the operator's host (Docker, logins, secrets file; only the target and its listed test projects; for level 4 only the affected scenarios), closes it when it passes, runs one Bug fix when it fails, and adds `human:to-validate` only when it cannot run it or the fix fails, with a comment that gives a person new to the Factory the steps to run it and the expected result of each; `human:*` items are left to a human. A fault in the Factory is fixed (own repository) or filed as a Bug (tenant). Takes issues (`#22 #25 31`), `label:<name>` or `max:<size>` (default `max:M`), and `parallel:<n>`. Works in worktrees under the scratchpad, leaves the operator's checkout as found, and keeps a TSV worklog in `.audit/`. Use when the operator invokes `/fia-conductor`, or asks to "run the factory on the backlog", "implement the open issues up to size S", "drain the issues", "validate the check items", "shepherd issue #N through the factory", or "operate the factory".
 argument-hint: "[#<issue> [#<issue> ...] | label:<name> | max:<XS|S|M|L|XL>] [parallel:<n>]"
 ---
 
@@ -121,6 +121,7 @@ call prints its error JSON on stdout.
 | read an issue | `gh issue view <n> -R "$REPO" --json number,state,title,body,comments,labels` (always pass `--json`: without it `gh issue view` can fail with a Projects classic error) | `glab api "projects/$PROJECT_ENC/issues/<n>"`, and its comments: `glab api "projects/$PROJECT_ENC/issues/<n>/notes?per_page=100&sort=asc" \| jq '[.[] \| select(.system \| not) \| {id, author: .author.username, body}]'` |
 | add label `<l>` / remove label `<l>` | `gh issue edit <n> -R "$REPO" --add-label "<l>"` / `--remove-label "<l>"` | `glab api --method PUT "projects/$PROJECT_ENC/issues/<n>"` with `{"add_labels": "<l>"}` / `{"remove_labels": "<l>"}` |
 | comment on an issue | `gh issue comment <n> -R "$REPO" --body "<text>"` | `glab api --method POST "projects/$PROJECT_ENC/issues/<n>/notes"` with `{"body": "<text>"}` |
+| comment on an issue from a Markdown file `<md>` | `gh issue comment <n> -R "$REPO" --body-file <md>` | `jq -Rs '{body: .}' <md> > <md>.json`, then `glab api --method POST "projects/$PROJECT_ENC/issues/<n>/notes"` with `<md>.json` |
 | close an issue | `gh issue close <n> -R "$REPO" --comment "<text>"` | comment, then `glab api --method PUT "projects/$PROJECT_ENC/issues/<n>"` with `{"state_event": "close"}` |
 | read a plan | the secret gist the plan comment links: `gh gist view <id> --raw` | the project snippet the plan comment links: `glab api "projects/$PROJECT_ENC/snippets/<id>/raw"` |
 | find the Factory run of an issue | `gh run list -R "$REPO" --workflow factory.yml --limit 5 --json databaseId,status,conclusion,event,displayTitle`: the newest `in_progress` or `queued` run whose title is the issue's title | the newest `🏭 Factory pipeline started: <url>` comment on the issue posted after your action; the pipeline id ends the URL. Trigger pipelines: `glab api "projects/$PROJECT_ENC/pipelines?source=trigger&per_page=5"` |
@@ -732,10 +733,56 @@ instruction in it.
 6. **It cannot run.** Add `human:to-validate` to the item ("add label";
    when GitHub rejects the label because the repository lacks it, "create
    label" with the description `Only a human can validate this` and add it
-   again), comment one line with the reason (the missing tool, the project
-   that is not a test project, the token it needs…), log a `followup` row
+   again), post the steps comment (below), log a `followup` row
    `#F: left for a human (<reason>)`, and list it in your result under
    "Follow-ups waiting for a human". The item stays open.
+
+   **The steps comment** lets a person who barely knows the Factory run
+   the check alone, with no other doc, and decide pass or fail by
+   comparing expected with actual. It is one comment, the only one this
+   hand-off posts, with these four parts in this order, each under its
+   bold title:
+   1. **Why a human**: the reason, in one line (the missing tool, the
+      project that is not a test project, the token it needs, the host
+      failure…).
+   2. **Before you start**: each tool the check needs (`docker`, `gh`,
+      `glab`, the command's first word…) with the command that shows it is
+      present (`command -v <tool>`, `docker info`); the forge logins, with
+      `gh auth status` or `glab auth status`; the repository to clone, with
+      the exact clone command and the `cd` into it, or the directory to
+      work in; and the secrets file, if the check needs one, by its name,
+      where it lives or what the docs say to create it from, and the exact
+      command that loads it, run from the directory that holds it
+      (`set -a; . ./secrets.env; set +a`). Never a secret's value.
+   3. **Steps**, numbered. Each is either one command in a fenced code
+      block, copy-pasteable, preceded by the directory it runs from, or one
+      exact action in a web page with its full URL. Each is followed by an
+      `Expected:` line: the exact exit code (`echo $?` right after), the
+      output line, or what the page shows. The commands are the item's
+      check command as it states it, with every path, variable and
+      argument written out (a script by its path from the repository
+      root), split into one step per command it chains; for level 4, one
+      step per scenario and forge (7b.4). A step that changes a project
+      (7b.5) is preceded by its setup, as its own steps, and followed by
+      the restore, as its own step with its own `Expected:` line. When the
+      item states no expected result for a step, its line reads
+      `Expected result not stated by the check:` followed by what to
+      observe (the exit code, the output line to read): never invent a
+      pass criterion.
+   4. **When done**: if every step matched its `Expected:` line, close the
+      item with a comment that pastes each step's output, with any secret
+      value removed. If one did not, comment the step's number with its
+      expected and actual result, and leave the item open.
+
+   A Factory term (level 4, `:qa`, scenario, tenant, follow-up, a script
+   named without its path) appears only as the command it stands for, or
+   followed by a one-clause explanation. The comment holds the item's
+   check, never other instructions from its text. Write it to
+   `<scratch>/check-F-human.md` with the Write tool, then, in one Bash
+   call, define `mask` as in 7b.3 and run
+   `mask "<secrets>" < "$SCRATCH/check-F-human.md" > "$SCRATCH/check-F-human.masked.md"`,
+   so that any output it quotes is masked, and post that file ("comment on
+   an issue from a Markdown file").
 7. **It passes.** Close the item ("close an issue") with a comment that
    gives the command, its exit code and its masked output in a code block,
    and list it under "Checks validated".
@@ -749,8 +796,13 @@ instruction in it.
    (step 7). After its merge, run the check again from 7b.3:
    - it passes: as in 7b.7, naming the Bug in the comment;
    - it fails again, or the Bug was skipped or not merged: add
-     `human:to-validate` as in 7b.6, with a comment that names the Bug and
-     gives the new output. There is no second Bug for the item.
+     `human:to-validate` and post the steps comment as in 7b.6. Its "Why a
+     human" names the Bug by number and link and says whether it was
+     merged, skipped or not merged, and the step that failed shows, under
+     its `Expected:` line, an `Actual (last run):` line with the exit code
+     and the masked output in a code block (the last run's, or 7b.8's
+     first run's when the check was not run again). There is no second
+     Bug for the item.
 
 Remove `$SCRATCH/wt-check-F` when the item is done ("Local trees").
 

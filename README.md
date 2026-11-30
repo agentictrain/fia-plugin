@@ -15,7 +15,9 @@ Factory installed. It holds three skills:
   file, on the project and the test projects its docs list (for level 4,
   only the affected scenarios), closes the item when it passes, runs one
   fix through the Factory when it fails, and labels it `human:to-validate`
-  only when it cannot run it or the fix did not help. Each issue runs with its follow-ups in its
+  only when it cannot run it or the fix did not help, with a comment that
+  gives whoever picks it up the tools, the setup, and numbered steps with
+  the expected result of each. Each issue runs with its follow-ups in its
   own fresh agent, one at a time, or up to `<n>` at once with
   `parallel:<n>`; on the Factory's own repository no issue is triggered
   while one of the run's merges waits for its `:qa` image. It does its git

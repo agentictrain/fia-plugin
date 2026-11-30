@@ -137,7 +137,7 @@ call prints its error JSON on stdout.
 | comment on an issue from a Markdown file `<md>` | `gh issue comment <n> -R "$REPO" --body-file <md>` | `jq -n --rawfile body <md> '{body: $body}' > <md>.json`, then `glab api --method POST "projects/$PROJECT_ENC/issues/<n>/notes"` with `<md>.json` |
 | close an issue | `gh issue close <n> -R "$REPO" --comment "<text>"` | comment, then `glab api --method PUT "projects/$PROJECT_ENC/issues/<n>"` with `{"state_event": "close"}` |
 | read a plan | the secret gist the plan comment links: `gh gist view <id> --raw` | the project snippet the plan comment links: `glab api "projects/$PROJECT_ENC/snippets/<id>/raw"` |
-| find the Factory run of an issue | `gh run list -R "$REPO" --workflow factory.yml --limit 5 --json databaseId,status,conclusion,event,displayTitle`: the newest `in_progress` or `queued` run whose title is the issue's title | the newest `🏭 Factory pipeline started: <url>` comment on the issue posted after your action; the pipeline id ends the URL. Trigger pipelines: `glab api "projects/$PROJECT_ENC/pipelines?source=trigger&per_page=5"` |
+| find the Factory run of an issue | take the UTC time of your action (`date -u +%FT%TZ`) as `<since>`, then `for i in $(seq 5); do id=$(gh issue view <n> -R "$REPO" --json comments \| jq -r --arg s "<since>" '[.comments[] \| select(.createdAt > $s and (.body \| startswith("🏭 Factory pipeline started: ")))] \| last \| .body // "" \| capture("factory-run id=(?<id>[0-9]+)").id'); [ -n "$id" ] && break; sleep 30; done; echo "${id:-none}"`: the id it prints is the run. When it prints `none`, run it once more; after two `none`, see "No run-link comment on GitHub" | the newest `🏭 Factory pipeline started: <url>` comment on the issue posted after your action; the pipeline id ends the URL. Trigger pipelines: `glab api "projects/$PROJECT_ENC/pipelines?source=trigger&per_page=5"` |
 | wait for a run (see "Waiting") | `for i in $(seq 5); do s=$(gh run view <id> -R "$REPO" --json status --jq .status); [ "$s" = completed ] && break; sleep 30; done; echo "$s"`, again until it prints `completed` (the `watch` subcommand can exit 0 while the run is still `in_progress`) | `for i in $(seq 5); do s=$(glab api "projects/$PROJECT_ENC/pipelines/<id>" \| jq -r .status); case $s in success\|failed\|canceled\|skipped) break;; esac; sleep 30; done; echo "$s"`, again until it prints `success`, `failed`, `canceled` or `skipped` |
 | a run's jobs | `gh run view <id> -R "$REPO" --json conclusion,jobs` | `glab api "projects/$PROJECT_ENC/pipelines/<id>/jobs" \| jq '[.[] \| {id, name, stage, status}]'` |
 | a job's log | `gh api "repos/$REPO/actions/jobs/<job-id>/logs"` (`gh run view --log-failed` can fail with a permission error on its cache) | `glab api "projects/$PROJECT_ENC/jobs/<job-id>/trace"` |
@@ -162,10 +162,35 @@ own account, not the Factory's bot token. GitLab files follow-ups as Tasks
 (work items with `issue_type` `task`); the issue list operations include
 them.
 
+On GitHub, every label edit and comment on an issue, the Factory's own
+included, starts a `factory.yml` run titled with the issue's title, and
+most of them end `skipped`. Only the run that plans or builds posts the `🏭 Factory pipeline started` comment, whose `<!-- factory-run
+id=N -->` marker holds its id, so "find the Factory run of an issue" reads
+the comment rather than the run list.
+
 If labelling an issue starts no run, or a `/factory` comment starts none,
 read the Factory's troubleshooting doc ("Labelling an issue on GitLab starts
 no pipeline", "A `/factory` comment on GitLab starts no pipeline" and their
 GitHub twins) before you invent a workaround.
+
+### No run-link comment on GitHub
+
+The Factory posts the run link best-effort (a failed post is only a
+`WARNING: cannot post the run link` line in its log). When two calls of
+"find the Factory run of an issue" print `none`:
+
+1. List the runs: `gh run list -R "$REPO" --workflow factory.yml --limit 10
+   --json databaseId,status,conclusion,event,displayTitle,createdAt`. The
+   candidates are the `in_progress` or `queued` runs whose title is the
+   issue's title and whose `createdAt` is after `<since>`.
+2. Wait on the candidates oldest first ("wait for a run"). The first whose
+   conclusion is not `skipped` is the run.
+3. Log a row in the step's phase (`trigger`, `plan` or `build`) whose
+   `decision` names the fallback and whose `evidence` holds the run id
+   kept and the ids that ended `skipped`.
+
+When every candidate ends `skipped`, labelling the issue started no run, as
+above.
 
 ## Input
 

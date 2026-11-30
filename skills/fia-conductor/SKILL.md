@@ -838,7 +838,8 @@ An issue agent's slot is busy until the agent ends, that is until its issue
 and all its follow-ups are merged, validated, skipped or left for a human. Then the
 dispatcher picks the next issue of the original queue for that slot
 (step 1). The run files its findings and exits ("The dispatcher", 7 and
-8) when the queue is empty and no issue agent is left running: with a list, after every issue in it is merged or skipped;
+8) when the queue is empty and no issue agent is left running: with a
+list, after every issue in it is merged or skipped;
 with `label:<name>`, when every open issue with the label is merged,
 skipped or already handled in this run; with `max:<size>`, when every open
 issue left is bigger than `<size>` or has no size label. A follow-up run in
@@ -1141,5 +1142,6 @@ the Factory's repository (tenant), any Factory root causes seen but not
 fixed, a section "Findings" with each finding of the run (title, owner,
 the issues it came from, and its outcome from `fia-outer-loop`: the issue
 filed or commented on, the operator action handed over, or why it was
-skipped), or that there were no findings, the `parallel:<n>` the run used, the checkout's branch and commit at
+skipped), or that there were no findings, the `parallel:<n>` the run
+used, the checkout's branch and commit at
 start and at exit, and the worklog's absolute path (`$WORKLOG`).

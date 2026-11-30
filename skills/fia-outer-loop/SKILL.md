@@ -76,17 +76,37 @@ them in the owner table as derived, never from memory:
   skill's base directory is inside a git clone
   (`git -C <base directory> rev-parse --show-toplevel` succeeds), the plugin
   runs from `--plugin-dir`, and its repository is the `origin` remote of that
-  clone, derived as in the block above with
-  `git -C <base directory> remote get-url origin`. Otherwise it is the
+  clone: read `git -C <base directory> remote get-url origin` into `u` and
+  reduce it to its host and path with the `case` lines of the block above,
+  without printing it and without writing `forge.env`. Otherwise it is the
   marketplace entry of `fia-plugin` in the project's settings:
 
   ```sh
   jq -r '.extraKnownMarketplaces["fia-plugin"].source | .repo // .url // empty' \
-    "$(git rev-parse --show-toplevel)/.claude/settings.json"
+    "$(git rev-parse --show-toplevel)/.claude/settings.json" 2>/dev/null
   ```
 
   A `repo` is `<owner>/<repo>` on github.com; a `url` is reduced to its
-  host and path as in the block above, never printed whole.
+  host and path the same way, never printed whole. When neither gives a
+  repository, the plugin's repository is unknown: say so in the owner
+  table, as for the Factory's.
+
+### Forge operations
+
+The steps below name an operation from this table. `<host>` and `<repo>` are
+the owner's, from the owner table, which can differ from the target's: run
+the column of the owner's forge (github.com is GitHub, any other host
+GitLab), and on GitLab set `GITLAB_HOST=<host>` and URL-encode `<repo>` as
+`<enc>` (`/` as `%2F`) in the command itself, without writing them to
+`forge.env`. Send every GitLab JSON body as a file with
+`--input <file> -H 'Content-Type: application/json'`. In the table, `\|` is
+a plain shell `|`.
+
+| Operation | GitHub | GitLab |
+|---|---|---|
+| search open issues for `<terms>` | `gh issue list -R "<repo>" --state open --search "<terms>" --json number,title,url` | `glab api "projects/<enc>/issues?state=opened&search=<terms, URL-encoded>&per_page=20" \| jq '[.[] \| {number: .iid, title, url: .web_url}]'` |
+| comment on an issue from a Markdown file `<md>` | `gh issue comment <n> -R "<repo>" --body-file <md>` | `jq -n --rawfile body <md> '{body: $body}' > <md>.json`, then `glab api --method POST "projects/<enc>/issues/<n>/notes"` with `<md>.json` |
+| read an issue's comments | `gh issue view <n> -R "<repo>" --json comments` | `glab api "projects/<enc>/issues/<n>/notes?per_page=100&sort=asc"` |
 
 ### Where a fix can live
 
@@ -148,7 +168,8 @@ itself. For each one:
    would confirm or refute each one.
 2. Test them. Read the code and docs at the owner's current default branch,
    reproduce when that is cheap, check `git log` for a recent change, and
-   search the owner's open issues for one that already tracks it. To
+   search the owner's open issues for one that already tracks it ("search
+   open issues"). To
    reproduce `fia` behaviour, use the `verify-fia` skill when it is among
    this session's skills (on a checkout of the Factory's repository);
    otherwise use `gh` or `glab` for run logs and stored state when that is
@@ -195,6 +216,13 @@ None selected: stop.
 
 ## Step 4: File the confirmed fixes
 
+`fia-todo` writes `forge.env` afresh for the repository it files on, which
+drops what `fia-conductor` appended to it and can point it at another
+repository. So save it first,
+`cp "$SCRATCH/forge.env" "$SCRATCH/outer-loop-forge.env"`, and put it back
+after each `fia-todo` run and before Step 5,
+`cp "$SCRATCH/outer-loop-forge.env" "$SCRATCH/forge.env"`.
+
 For each confirmed finding, one at a time and in table order, invoke
 `fia:fia-todo` with the finding as its brief: the title, what happened, the
 root cause with its evidence, the proposed fix and the owner's repo. Name
@@ -202,11 +230,11 @@ the target repo when it is not the current directory's. Run `fia-todo`
 through to its verification before starting the next finding. Its interview
 settles the details of each fix. Do not answer it from your own research.
 
-A finding the operator chose to comment on instead: post the evidence on the
-existing issue (`gh issue comment <n> -R <repo> --body-file <md>` on
-GitHub; on GitLab `jq -n --rawfile body <md> '{body: $body}' > <md>.json`,
-then `glab api --method POST "projects/<path, URL-encoded>/issues/<n>/notes" --input <md>.json -H 'Content-Type: application/json'`),
-and read it back.
+A finding the operator chose to comment on instead: write the evidence to
+`<scratch>/outer-loop-comment-<n>.md` with the Write tool (`<scratch>` is
+the value of `$SCRATCH` written out in full), post it on the
+existing issue ("comment on an issue from a Markdown file"), and read it
+back ("read an issue's comments").
 
 ## Step 5: Report
 

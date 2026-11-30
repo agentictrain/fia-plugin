@@ -37,15 +37,18 @@ own repository (`SELF`) than on a tenant.
 
 **One table of forge operations per skill.** Steps name an operation ("read an
 issue back") and the table gives its GitHub and GitLab command. A new forge
-call is a new row with both columns. The two tables are separate and differ.
+call is a new row with both columns. The tables are separate and differ.
 
 **State is files in `$SCRATCH`**, because shell state doesn't persist between
 Bash calls. `forge.env` is the shared one, written by a derivation block that
-is duplicated in every `SKILL.md` that has one: fix it in all of them. `fia-todo` adds
-`CHECKOUT` (read by `context-lake.sh`), `fia-conductor` appends
-`FACTORY_HOST`, `FACTORY_REPO` and `WORKLOG`, and `fia-consumer`
+is duplicated in every `SKILL.md` that has one: fix it in all of them.
+`fia-todo` adds `CHECKOUT` (read by `context-lake.sh`), `fia-conductor`
+appends `FACTORY_HOST`, `FACTORY_REPO` and `WORKLOG` (as `fia-outer-loop`
+does the first two when started on its own), and `fia-consumer`
 `BOARD_OWNER` and `BOARD_NUMBER`, which it keeps in `consumer-board.env`
 too and adds back after each `fia-conductor` run rewrites `forge.env`.
+`fia-outer-loop` saves `forge.env` before it invokes `fia-todo`, which
+rewrites it, and puts it back after.
 
 **`fia-consumer` drives the other skills.** It invokes `fia-conductor` once
 per batch of Ready issues (`parallel:<n>`), and answers for the operator

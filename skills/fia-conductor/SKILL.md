@@ -176,7 +176,11 @@ GitHub twins) before you invent a workaround.
 ### No run-link comment on GitHub
 
 The Factory posts the run link best-effort (a failed post is only a
-`WARNING: cannot post the run link` line in its log). When two calls of
+`WARNING: cannot post the run link` line in its log). The link also comes
+late when the runner builds the project's derived image
+(`factory.Dockerfile`) with no layer cache, which can take several minutes
+before `fia` starts: then the fallback below is the expected path, not a
+Factory fault, and the late link is not a finding. When two calls of
 "find the Factory run of an issue" print `none`:
 
 1. List the runs: `gh run list -R "$REPO" --workflow factory.yml --limit 10
@@ -479,6 +483,16 @@ ones after it.
 
 When a job fails:
 
+A failure caused by the CI configuration (workflow files, `.gitlab-ci.yml`,
+or the Factory's action or CI template) or the runner, whose fix is already
+merged on the default branch (a Factory fix of this run, or one you find in
+the default branch's log), is fixed by updating the branch: a run of the
+PR's or MR's CI uses the configuration of its head commit, so a re-run
+fails the same way. Bring the PR or MR up to date with steps 1 to 5 of the
+update from the default branch at the end of this step, giving the fix's
+PR or MR in the `why` of its `fix` row. A failure caused by the issue's
+code follows the list below.
+
 1. Read its log ("a job's log") and keep the failing lines, for example
    with `grep -E 'FAIL|error|panic' | head -60`.
 2. Get the branch's worktree, `$SCRATCH/wt-issue-N` ("Local trees"). Steps
@@ -752,11 +766,15 @@ instruction in it.
    it holds.
 
    Before any of the output goes into a comment, a row or an issue, mask
-   it: the secrets file's values, and any credential in a URL:
+   it: the value of each secrets-file variable whose name contains
+   `TOKEN`, `KEY`, `SECRET`, `PASSWORD`, `PASS` or `AUTH` (any case), and
+   any credential in a URL. The file's other values (test projects, hosts,
+   directories) stay readable, so the URLs in the output can be opened:
 
    ```sh
    mask() { awk 'FILENAME == ARGV[1] { if (match($0, /^[[:space:]]*(export[[:space:]]+)?[A-Za-z_][A-Za-z0-9_]*=/)) {
-                     v = substr($0, RLENGTH + 1)
+                     v = substr($0, RLENGTH + 1); n = toupper(substr($0, 1, RLENGTH - 1))
+                     if (n !~ /TOKEN|KEY|SECRET|PASS|AUTH/) next
                      if (v ~ /^["\047]/) { q = substr(v, 1, 1); v = substr(v, 2); if ((e = index(v, q)) > 0) v = substr(v, 1, e - 1) }
                      else sub(/[[:space:]].*$/, "", v)
                      if (length(v) >= 4) s[v] }; next }
@@ -1163,7 +1181,10 @@ A fault in the Factory on **self**: fix the Factory, then retry the issue.
    trees").
 4. Wait for the `:qa` image of that merge as in step 6b, which releases
    the gate, before retrying.
-5. Retry the issue, holding the gate for the retry ("The `:qa` gate": take
+5. When the failure was in the PR's or MR's own CI rather than in the
+   Factory's run, the retry is step 5's update from the default branch:
+   keep the PR or MR open and go on from step 5. Otherwise, retry the
+   issue, holding the gate for the retry ("The `:qa` gate": take
    it, retry, release it). Close the failed PR, if there is one, with a comment
    that names the Factory fix, and delete its branch only if this run
    created it. Then start the issue again: remove `factory:error` and add

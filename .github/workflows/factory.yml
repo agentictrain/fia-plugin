@@ -75,7 +75,7 @@ jobs:
       - name: Build the Factory image
         run: docker build --pull -f factory.Dockerfile -t fia-factory:local .
       - name: Handle the event
-        uses: agentictrain/factor-ia@main
+        uses: agentictrain/fia-github-action@main
         with:
           image: fia-factory:local
           trigger_label: ${{ vars.FIA_TRIGGER_LABEL || 'factory:start' }}

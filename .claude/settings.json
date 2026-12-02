@@ -1,0 +1,13 @@
+{
+  "enabledPlugins": {
+    "fia@fia-plugin": true
+  },
+  "extraKnownMarketplaces": {
+    "fia-plugin": {
+      "source": {
+        "repo": "agentictrain/fia-plugin",
+        "source": "github"
+      }
+    }
+  }
+}

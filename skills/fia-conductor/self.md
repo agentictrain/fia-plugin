@@ -1,0 +1,135 @@
+# fia-conductor: on the Factory's own repository
+
+Read when `SELF` is `yes`. The sections, steps and operations this file
+names in quotes are `SKILL.md`'s, next to it.
+
+## The `:qa` gate
+
+Issue agents may plan and build at the same time, but none may trigger or
+retry an issue while a merge made by this run waits for its `:qa` image.
+The gate is the directory `$SCRATCH/qa-gate`, which `mkdir` creates for
+one agent only, so whoever holds it is the only one that may trigger,
+retry or merge.
+
+- **Take it** (`<Q>` is your issue of the queue, `<I>` the issue you are
+  working on, `<what>` `trigger`, `retry` or `merge <mr>`). First read
+  `cat "$SCRATCH/qa-gate/owner" 2>/dev/null`: when it names your own `<Q>`,
+  you hold the gate already, so rewrite the owner line and go on.
+  Otherwise take it, waiting as in "Waiting" while another agent holds it:
+
+  ```sh
+  for i in $(seq 5); do
+    [ -e "$SCRATCH/qa-gate/stuck" ] && { echo stuck; break; }
+    mkdir "$SCRATCH/qa-gate" 2>/dev/null && { printf '%s %s %s\n' "<Q>" "<I>" "<what>" > "$SCRATCH/qa-gate/owner"; echo taken; break; }
+    sleep 30
+  done; cat "$SCRATCH/qa-gate/owner"
+  ```
+
+  Run it again until it prints `taken` or `stuck`. Log a `gate` row when
+  you take it after a wait, with the owner you waited for. On `stuck`, the
+  gate will not open in this run: log a `skip` row for the issue that names
+  the owner, leave the issue and any PR or MR as they are, and write your
+  result.
+- **Release it** with `rm -r "$SCRATCH/qa-gate"`, at once after a trigger
+  or a retry, and after a merge only when step 6b releases it (the image is
+  verified, or `:qa` is unchanged). Log a `gate` row for a merge's release.
+- **Before you write your result**, look at the owner line once more. A
+  `trigger` or `retry` hold of yours is released. A `merge` hold of yours
+  means a merge whose image you could not verify (a Factory root cause not
+  fixed in this run): keep the gate, mark it stuck with
+  `touch "$SCRATCH/qa-gate/stuck"`, log a `gate` row, and name it in your
+  result under "Factory root causes not fixed".
+
+Every retry takes the gate as a trigger does, whatever starts it: "When
+the Factory fails" (a fault in the issue itself or in the Factory), and the
+one retry of a run that was cancelled ("Rules").
+
+A merge holds the gate from before the merge until its image is verified,
+so two merges of this run never wait for `:qa` at the same time, and step
+6b's check of the merge commit stays exact.
+
+## 6b. Wait for the fresh `:qa` image
+
+On self, no issue of this run (this agent's next one or another agent's)
+may be triggered on an image that lacks this merge. The Factory's workflow
+runs its `:qa` image, and the `ci` run that the merge starts on the default
+branch pushes it in its last step. The `:qa` gate you took before the
+merge holds every trigger and retry of the run until that push is
+verified, and this step releases it.
+
+1. Find the run for the merge commit:
+
+   ```sh
+   sha=$(gh pr view <pr> -R "$REPO" --json mergeCommit --jq .mergeCommit.oid)
+   gh run list -R "$REPO" --workflow ci.yml --branch main --event push --limit 5 \
+     --json databaseId,headSha,status,conclusion --jq ".[] | select(.headSha==\"$sha\")"
+   ```
+
+   The run can take a few seconds to appear. If it is not there yet, wait
+   for it ("Waiting": a loop that re-runs the query until it prints a row,
+   for about five minutes in all). `ci.yml` filters on paths, so a merge
+   that touches only docs or config starts no run: if none appears, check
+   that the merge's files are all outside the `on.push.paths` list of
+   `.github/workflows/ci.yml`, log that `:qa` is unchanged, release the
+   gate, and go to step 7.
+2. Wait for it ("wait for a run").
+3. Read the conclusion of the push step, not only the run's:
+
+   ```sh
+   gh run view <id> -R "$REPO" --json conclusion,jobs \
+     --jq '.conclusion, (.jobs[] | select(.name=="image") | .steps[] | select(.name|startswith("Push :qa")) | .conclusion)'
+   ```
+
+   Both must be `success`. Log the run ID and the result with the phase
+   `image`.
+4. If the run on `main` failed, `:qa` still holds the previous image and
+   `main` is broken. Keep the gate. Read the failed job's log as in step 5
+   and treat it as a Factory failure: fix it through a PR as in "When the
+   Factory fails" (never push to `main` directly), then wait for that
+   merge's image the same way, and release the gate. Then go to step 7.
+5. A green push step does not prove that `:qa` still holds that build:
+   something outside CI can push over it before the next run pulls it.
+   Run the image the Factory's workflow runs and read what it reports:
+
+   ```sh
+   img=$(grep -oE '[^[:space:]"]+:qa' .github/workflows/factory.yml | head -1)
+   docker run --rm --pull always "$img" version
+   ```
+
+   It prints `fia version <branch> (commit <sha>, built <date>)`. The
+   branch must be the default branch and the SHA the merge commit's
+   (`$sha` from 1.). Log the printed line in an `image` row. When both
+   match, release the gate. When either differs, keep the gate and treat
+   it as a Factory failure ("When the Factory fails").
+
+## A Factory fault
+
+1. Check whether an open issue already tracks the cause. If it does and
+   that issue is size L or larger, do not fix it in this run. Log it,
+   handle this issue's PR by hand (step 5), and name the tracking issue in
+   your result. For example, Go code that does not compile points at
+   the coder lacking a toolchain.
+2. Otherwise, branch from `main` in a worktree of its own: `fix/<slug>` in
+   `$SCRATCH/wt-fix-<slug>` ("Local trees"). The Factory's workflow runs its `:qa`
+   image and its own action at `@main`, and CI pushes `:qa` from `main`
+   (`.github/workflows/ci.yml`). So every fix takes effect after its merge,
+   and any branch name works (`fix/<slug>`).
+3. Commit in the worktree, push from it
+   (`git -C "$SCRATCH/wt-fix-<slug>" push origin fix/<slug>:fix/<slug>`),
+   and open a PR with a body that states the failure, the evidence (run IDs)
+   and the fix. Get its CI green as in step 5, working in
+   `$SCRATCH/wt-fix-<slug>`, and merge it as in step 6, taking the `:qa`
+   gate first unless you hold it already (step 6b's failure keeps it).
+   Then remove the worktree and the local `fix/<slug>` branch ("Local
+   trees").
+4. Wait for the `:qa` image of that merge as in step 6b, which releases
+   the gate, before retrying.
+5. When the failure was in the PR's or MR's own CI rather than in the
+   Factory's run, the retry is step 5's update from the default branch:
+   keep the PR or MR open and go on from step 5. Otherwise, retry the
+   issue, holding the gate for the retry ("The `:qa` gate": take
+   it, retry, release it). Close the failed PR, if there is one, with a comment
+   that names the Factory fix, and delete its branch only if this run
+   created it. Then start the issue again: remove `factory:error` and add
+   `factory:start`, or comment `/factory replan` when the plan is still
+   good and only the build failed. Log the retry, and go on from step 2.

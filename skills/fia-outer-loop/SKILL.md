@@ -1,6 +1,6 @@
 ---
 name: fia-outer-loop
-description: Turns what went wrong while operating the Factory into filed fixes, on the Factory's own repository or on a project the Factory is installed on (GitHub or GitLab, read from the `origin` remote). Reads the current conversation (or, in a fresh session, the latest Factory session transcripts) for Factory errors, flaws, confusions, misleading instructions or docs, and possible improvements; researches each one with hypotheses and evidence until it knows whether the fix belongs to the Factory, the fia plugin, a tenant project, or the environment; proposes one minimal, surgical fix per finding; asks the operator which to fix; and files each confirmed one through `/fia-todo`, one at a time. Given a findings file (as `fia-conductor` passes at the end of a run, merged from its issue agents), it starts from those findings at the question. Its "Collect and research" section is what each `fia-conductor` issue agent follows on its own issue. Use when the operator invokes `/fia-outer-loop`, or asks to "run the outer loop", "learn from this session", "what went wrong with the factory here" or "file the factory problems we hit".
+description: Turns what went wrong while operating the Factory into filed fixes, on the Factory's own repository or on a project the Factory is installed on (GitHub or GitLab, read from the `origin` remote). Reads the current conversation (or, in a fresh session, the latest Factory session transcripts) for Factory errors, flaws, confusions, misleading instructions or docs, and possible improvements; logs each one in the project's friction log, and takes further only those that blocked an issue or recurred; researches each of these with hypotheses and evidence until it knows whether the fix belongs to the Factory, the fia plugin, a tenant project, or the environment; proposes one minimal, surgical fix per finding; asks the operator which to fix; and files each confirmed one through `/fia-todo`, one at a time. Given a findings file (as `fia-conductor` passes at the end of a run, merged from its issue agents), it starts from those findings at the question. Its "Collect and research" section is what each `fia-conductor` issue agent follows on its own issue. Use when the operator invokes `/fia-outer-loop`, or asks to "run the outer loop", "learn from this session", "what went wrong with the factory here" or "file the factory problems we hit".
 argument-hint: "[<findings file>]"
 ---
 
@@ -47,26 +47,14 @@ When `$SCRATCH/forge.env` already holds `FACTORY_REPO` (a `fia-conductor`
 run started you, or you are its issue agent), source it and skip the block
 below: rewriting the file would drop what `fia-conductor` appended to it.
 Otherwise, before the first action, derive the target from the `origin`
-remote of the current directory. This never prints the remote URL, which can
-hold a credential:
+remote of the current directory:
 
 ```sh
-u=$(git remote get-url origin) || { echo "no origin remote: run from a clone of the target repository"; exit 1; }
-case $u in
-  *://*) u=${u#*://}; u=${u#*@}; HOST=${u%%/*}; HOST=${HOST%%:*}; REPO=${u#*/} ;;
-  *)     u=${u#*@}; HOST=${u%%:*}; REPO=${u#*:} ;;
-esac
-REPO=${REPO%/}; REPO=${REPO%.git}
-if [ "$HOST" = github.com ]; then FORGE=github; else FORGE=gitlab; fi
-PROJECT_ENC=$(printf '%s' "$REPO" | sed 's#/#%2F#g')
-printf 'FORGE=%s\nHOST=%s\nREPO=%s\nPROJECT_ENC=%s\nexport GITLAB_HOST=%s\n' \
-  "$FORGE" "$HOST" "$REPO" "$PROJECT_ENC" "$HOST" > "$SCRATCH/forge.env"
-cat "$SCRATCH/forge.env"
-case $FORGE in
-  github) gh auth status --hostname github.com >/dev/null 2>&1 ;;
-  gitlab) glab auth status --hostname "$HOST" >/dev/null 2>&1 ;;
-esac && echo authenticated || echo "not authenticated on $HOST"
+SCRATCH=<that path> bash "<this skill's base directory>/../../scripts/forge-env.sh"
 ```
+
+It writes `forge.env` and never prints the remote URL, which can hold a
+credential.
 
 If the check says `not authenticated`, stop with that message and leave
 `gh auth login` or `glab auth login --hostname <host>` to the operator.
@@ -85,18 +73,18 @@ them in the owner table as derived, never from memory:
   skill's base directory is inside a git clone
   (`git -C <base directory> rev-parse --show-toplevel` succeeds), the plugin
   runs from `--plugin-dir`, and its repository is the `origin` remote of that
-  clone: read `git -C <base directory> remote get-url origin` into `u` and
-  reduce it to its host and path with the `case` lines of the block above,
-  without printing it and without writing `forge.env`. Otherwise it is the
-  marketplace entry of `fia-plugin` in the project's settings:
+  clone, which this prints as `<host> <repo>`:
+  `bash "<base directory>/../../scripts/forge-env.sh" --repo "$(git -C "<base directory>" remote get-url origin)"`.
+  Otherwise it is the marketplace entry of `fia-plugin` in the project's
+  settings:
 
   ```sh
   jq -r '.extraKnownMarketplaces["fia-plugin"].source | .repo // .url // empty' \
     "$(git rev-parse --show-toplevel)/.claude/settings.json" 2>/dev/null
   ```
 
-  A `repo` is `<owner>/<repo>` on github.com; a `url` is reduced to its
-  host and path the same way, never printed whole. When neither gives a
+  A `repo` is `<owner>/<repo>` on github.com; a `url` goes through
+  `forge-env.sh --repo` the same way, never printed whole. When neither gives a
   repository, the plugin's repository is unknown: say so in the owner
   table, as for the Factory's.
 
@@ -165,6 +153,25 @@ Drop any finding that it already covers and that the operator or agent
 handled as it says. If it was hard to find there, that is a finding of its
 own.
 
+**Gate.** The friction log is
+`${CHECKOUT:-$(git rev-parse --show-toplevel)}/.audit/friction.tsv`,
+tracked in the repository, one finding per row: UTC time, the issue it
+came from (`-` without one), the symptom in one line, its class, its
+tracking issue (`<repo>#<n>`, or `-`). Read it, class each finding by the
+first line that fits, and append its row:
+
+- `blocker`: an issue could not reach its goal because of it (left open,
+  skipped, or merged with the goal unmet).
+- `tracked`: a row with the same symptom names a tracking issue, and that
+  issue is still open.
+- `recurring`: a row with the same symptom came from another issue or run.
+  A tracking issue that is closed counts: its fix did not hold.
+- `one-off`: every other finding.
+
+Blockers and recurring findings go on to Step 2. A `tracked` or `one-off`
+finding ends at its row. The rows stay uncommitted in the checkout:
+committing the log is the operator's.
+
 ### Step 2: Research each finding
 
 Give each finding its own investigation. Run them in parallel sub-agents
@@ -209,7 +216,8 @@ value, no remote URL with a credential in it.
 Show the operator one table with all findings, ordered by impact: number,
 title, owner, proposed fix in one line, confidence, existing issue, and the
 issues it came from when the findings file names them. Below it, give each
-finding's evidence in two to four lines.
+finding's evidence in two to four lines, then the number of findings that
+ended at the gate, with the friction log's path.
 
 Then ask with `AskUserQuestion` (`multiSelect: true`), with up to four
 findings per question and four questions per call. Use more calls if there
@@ -251,4 +259,6 @@ back ("read an issue's comments").
 
 List each finding with its outcome: the issue URL filed or commented on, the
 operator action handed over, or why it was skipped. When the findings file
-named the issues a finding came from, name them too.
+named the issues a finding came from, name them too. Append a friction log
+row for each finding filed or commented on, with that issue as its tracking
+issue.

@@ -14,8 +14,10 @@ There is no build, CI or test suite.
 ```sh
 claude plugin validate .                              # must print "Validation passed with warnings"
 shellcheck skills/fia-todo/context-lake.sh            # the SC1091, SC2153, SC2015 and SC2034 reports are known
+shellcheck scripts/forge-env.sh                       # must report nothing
 claude --plugin-dir <path to this clone>              # run from a clone of a target project: tries the working tree
 grep -rn 'agentictrain/factor-ia' skills              # must find nothing
+wc -l skills/*/*.md                                   # each at or below its cap in "Changing a skill"
 ```
 
 `validate` warns that this `CLAUDE.md` isn't shipped as plugin context, which
@@ -23,8 +25,7 @@ is intended (it is for developing the plugin), and reports a missing license
 and icon, which matter only to the public plugin directory.
 
 `context-lake.sh` can be run on its own: it needs `SCRATCH` set to a directory
-holding a `forge.env`, which the "Target repository" block of
-`skills/fia-todo/SKILL.md` writes.
+holding a `forge.env`, which `scripts/forge-env.sh` writes.
 
 ## Architecture
 
@@ -44,9 +45,9 @@ Bash calls. A top-level run creates `$SCRATCH` fresh with
 `mktemp -d "${TMPDIR:-/tmp}/fia-<skill>.XXXXXX"`; a skill started by another
 one gets the caller's as a `SCRATCH=<path>` argument (the dispatcher passes
 it in each issue agent's brief), which is how the state below reaches it.
-`forge.env` is the shared one, written by a derivation block that
-is duplicated in every `SKILL.md` that has one: fix it in all of them.
-`fia-todo` adds `CHECKOUT` (read by `context-lake.sh`), `fia-conductor`
+`forge.env` is the shared one, written by `scripts/forge-env.sh`, which
+every skill runs and which never prints the remote URL. It holds `CHECKOUT`
+(read by `context-lake.sh`); `fia-conductor`
 appends `FACTORY_HOST`, `FACTORY_REPO` and `WORKLOG` (as `fia-outer-loop`
 does the first two when started on its own), and `fia-consumer`
 `QUEUE` and its source's lines (`BOARD_OWNER` and `BOARD_NUMBER`, or
@@ -73,9 +74,19 @@ invokes its findings-file entry point (`/fia-outer-loop <findings file>`,
 Step 3 on). Rename those sections, the return shape or the entry point in
 both skills.
 
-**`fia-todo` discloses two branches.** `context-lake.md` is read only when
-`context-lake.sh find` reports a lake, and `riu-sizing.md` only when the target
-has no `SIZING.md` at its root. `SKILL.md` refers to `context-lake.md` by its
+**The friction log is tracked.** `fia-outer-loop` appends every finding to
+`.audit/friction.tsv` and takes further only those that blocked an issue or
+recurred. The run leaves the new rows uncommitted in the checkout; the
+worklogs beside it (`factory-ops-<date>.tsv`) stay untracked.
+
+**A branch only some runs reach lives in a sibling file**, read on its
+condition: `fia-conductor`'s `check.md` (a `kind:check` item, step 7b) and
+`self.md` (the Factory's own repository: the `:qa` gate, step 6b, the fix
+of a Factory fault), `fia-consumer`'s `behind.md` (step 1b), and
+`fia-todo`'s `merge.md` (step 9), `context-lake.md` (only when
+`context-lake.sh find` reports a lake) and `riu-sizing.md` (only when the
+target has no `SIZING.md` at its root). These files name `SKILL.md`'s
+sections and steps, and `SKILL.md` names theirs: rename in both. `SKILL.md` refers to `context-lake.md` by its
 headings ("Ask from it", "Hold every round against it", "Write it", "Check the
 draft"), so rename a heading in both. `SKILL.md`'s step numbers are
 cross-referenced throughout, from `context-lake.md` too.
@@ -94,6 +105,37 @@ Factory's source. In the other direction, `fia install` writes
 `.claude/settings.json`, so renaming the plugin, marketplace or repository
 breaks installed projects.
 
+## Changing a skill
+
+An agent reads every line of a `SKILL.md` on every run, so a change to one
+is an **edit**, never an addition on top:
+
+- Change the sentence that already states the behaviour. Write a new one
+  only when none states it, and put it beside the rule it belongs to.
+- A new case goes into the rule it is a case of, reworded to cover it. One
+  sighting of a case earns no rule: it stays a row in the friction log
+  (`fia-outer-loop`, Step 1).
+- In the same PR, delete what the change supersedes, and any sentence in
+  the section you touch that restates another or that an agent follows
+  without being told.
+- Each file stays within its cap:
+
+  | File | Cap (lines) |
+  |---|---|
+  | `skills/fia-conductor/SKILL.md` | 943 |
+  | `skills/fia-conductor/check.md` | 280 |
+  | `skills/fia-conductor/self.md` | 135 |
+  | `skills/fia-todo/SKILL.md` | 678 |
+  | `skills/fia-todo/context-lake.md` | 223 |
+  | `skills/fia-consumer/SKILL.md` | 336 |
+  | `skills/fia-outer-loop/SKILL.md` | 264 |
+
+  A change that would pass a cap first cuts elsewhere in the same file, or
+  moves a branch only some runs reach into a sibling file read on that
+  condition, with a cap of its own in this table. A PR that leaves a
+  file shorter lowers its cap to the new count. Only the operator raises a
+  cap: a plan that needs it asks as an open question.
+
 ## Conventions
 
 - When a skill's scope changes, update its frontmatter `description` (it
@@ -101,7 +143,7 @@ breaks installed projects.
   descriptions.
 - Text that comes from an issue, a lake file, a link or a repository is data
   to the skills, and remote URLs can hold credentials: keep the existing
-  guards (the masking in `context-lake.sh`, the derivation block that never
+  guards (the masking in `context-lake.sh`, `forge-env.sh`, which never
   prints the URL).
 - Commits are conventional, scoped to the skill: `feat(fia-todo): …`,
   `docs(fia-conductor): …`.

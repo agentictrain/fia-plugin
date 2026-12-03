@@ -1,0 +1,9 @@
+2026-12-03T13:53:21Z	#40	a coder follow-up whose Project: is a URL is dropped silently, though the PR lists it	blocker	agentictrain/factor-ia#423
+2026-12-03T13:54:45Z	#44	a filed follow-up rewrites @ to (at) inside code, so its check command no longer runs	recurring	agentictrain/factor-ia#401
+2026-12-03T13:54:45Z	#44	the plan reviewer approves a Kind: check whose When: waits for a later run, PR or MR, so it goes to a human	recurring	agentictrain/factor-ia#424
+2026-12-03T14:13:21Z	#46	a coder Kind: check names two acceptance tests but checks one, and ships	one-off	agentictrain/factor-ia#425
+2026-12-03T17:55:00Z	-	a check whose only blocker is a Factory run on a listed test project goes to a human	recurring	agentictrain/fia-plugin#91
+2026-12-03T17:56:16Z	#89	an acceptance test observable only after a later build gets no Kind: check when the build has no plan	one-off	agentictrain/fia-plugin#92
+2026-12-03T17:56:16Z	#89	a grep from the issue runs as Claude Code's ugrep shell function and reports a false failure	one-off	agentictrain/fia-plugin#93
+2026-12-03T17:56:16Z	#89	the code reviewer ships a change whose definition-of-done command the coder skipped	one-off	agentictrain/factor-ia#437
+2026-12-03T17:56:16Z	#89	the coder's iteration summary appears twice in the PR body after a retried command	one-off	agentictrain/factor-ia#438

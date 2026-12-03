@@ -1,6 +1,6 @@
 ---
 name: fia-consumer
-description: Works a queue of the target repository's own issues to the end, unattended. The queue is either its issues in the `Ready` column of the GitHub Project named by its `github_project` setting (other repositories' cards stay where they are), or with `milestone:<title>` every open issue of that GitHub or GitLab milestone, until the milestone is implemented. It takes the top issues of the queue in batches of `parallel:<n>` (default one) and runs each batch through one `/fia-conductor` run, whose issue agents each research the friction of their own issue and whose end files the findings through `/fia-outer-loop`, merged across the batch. It answers for the operator, approving every finding and taking every recommendation of the `/fia-todo` interviews, and goes back for the next batch until the queue is empty. Takes an optional `milestone:<title>` and `parallel:<n>`. Use when the operator invokes `/fia-consumer`, or asks to "work the board", "drain the Ready issues" or "implement the milestone".
+description: Works a queue of the target repository's own issues to the end, unattended. The queue is either its issues in the `Ready` column of the GitHub Project named by its `github_project` setting (other repositories' cards stay where they are), or with `milestone:<title>` every open issue of that GitHub or GitLab milestone, until the milestone is implemented. It takes the top issues of the queue in batches of `parallel:<n>` (default one) and runs each batch through one `/fia-conductor` run, which files the batch's findings through `/fia-outer-loop`. It answers for the operator, approving every finding and taking every recommendation of the `/fia-todo` interviews, and goes back for the next batch until the queue is empty; on the board, the issues the run itself files wait in `Ready` for the next run. Takes an optional `milestone:<title>` and `parallel:<n>`. Use when the operator invokes `/fia-consumer`, or asks to "work the board", "drain the Ready issues" or "implement the milestone".
 argument-hint: "[milestone:<title>] [parallel:<n>]"
 ---
 
@@ -53,26 +53,14 @@ Shell state does not persist between Bash calls, so set
 every command that uses the forge.
 
 Before the first action, derive the target from the `origin` remote of the
-current directory. This never prints the remote URL, which can hold a
-credential:
+current directory:
 
 ```sh
-u=$(git remote get-url origin) || { echo "no origin remote: run from a clone of the target repository"; exit 1; }
-case $u in
-  *://*) u=${u#*://}; u=${u#*@}; HOST=${u%%/*}; HOST=${HOST%%:*}; REPO=${u#*/} ;;
-  *)     u=${u#*@}; HOST=${u%%:*}; REPO=${u#*:} ;;
-esac
-REPO=${REPO%/}; REPO=${REPO%.git}
-if [ "$HOST" = github.com ]; then FORGE=github; else FORGE=gitlab; fi
-PROJECT_ENC=$(printf '%s' "$REPO" | sed 's#/#%2F#g')
-printf 'FORGE=%s\nHOST=%s\nREPO=%s\nPROJECT_ENC=%s\nexport GITLAB_HOST=%s\n' \
-  "$FORGE" "$HOST" "$REPO" "$PROJECT_ENC" "$HOST" > "$SCRATCH/forge.env"
-cat "$SCRATCH/forge.env"
-case $FORGE in
-  github) gh auth status --hostname github.com >/dev/null 2>&1 ;;
-  gitlab) glab auth status --hostname "$HOST" >/dev/null 2>&1 ;;
-esac && echo authenticated || echo "not authenticated on $HOST"
+SCRATCH=<that path> bash "<this skill's base directory>/../../scripts/forge-env.sh"
 ```
+
+It writes `forge.env` and never prints the remote URL, which can hold a
+credential.
 
 If the check says `not authenticated`, stop with that message and leave
 `gh auth login` (or `glab auth login`) to the operator.
@@ -220,52 +208,10 @@ report". Otherwise log a row in the source's phase, and mark a retry in it.
 
 ### 1b. Is the plugin's own text behind origin?
 
-Only when the plugin runs from a clone of the target inside `$CHECKOUT`:
-its base directory (the one Claude Code gives this skill,
-`<clone>/skills/fia-consumer`) is under `$CHECKOUT`, and that clone's
-`origin` is the target. Merging the queue's issues then changes the skills,
-while Claude Code keeps following the checkout's text, which "Local trees"
-of `fia-conductor` forbids the run to pull. On any other target, or from a
-marketplace install (outside `$CHECKOUT`), skip this step without a word.
-Run it once per batch, after the batch's row is logged, with `B` set to the
-base directory and the `wl` helper of `fia-conductor` defined:
-
-```sh
-SCRATCH=<path>; . "$SCRATCH/forge.env"; . "$SCRATCH/consumer.env"
-B=<the skill's base directory>
-T=$(git -C "$B" rev-parse --show-toplevel 2>/dev/null)
-case $T/ in "$CHECKOUT"/*) ;; *) T= ;; esac
-u=$(git -C "$B" remote get-url origin 2>/dev/null) || u=
-case $u in
-  *://*) u=${u#*://}; u=${u#*@}; H=${u%%/*}; H=${H%%:*}; R=${u#*/} ;;
-  *)     u=${u#*@}; H=${u%%:*}; R=${u#*:} ;;
-esac
-R=${R%/}; R=${R%.git}
-if [ -n "$T" ] && [ "$H" = "$HOST" ] \
-   && [ "$(printf %s "$R" | tr A-Z a-z)" = "$(printf %s "$REPO" | tr A-Z a-z)" ] \
-   && git -C "$CHECKOUT" fetch -q origin 2>/dev/null; then
-  D=$(git -C "$CHECKOUT" symbolic-ref --short refs/remotes/origin/HEAD 2>/dev/null)
-  for d in "$D" origin/main origin/master; do
-    [ -n "$d" ] && git -C "$CHECKOUT" rev-parse -q --verify "$d^{commit}" >/dev/null && { D=$d; break; }
-  done
-  a=$(git -C "$CHECKOUT" rev-parse HEAD:skills 2>/dev/null)
-  b=$(git -C "$CHECKOUT" rev-parse "$D:skills" 2>/dev/null)
-  if [ -n "$a" ] && [ -n "$b" ] && [ "$a" != "$b" ]; then
-    v1=$(git -C "$CHECKOUT" show HEAD:.claude-plugin/plugin.json | jq -r .version)
-    v2=$(git -C "$CHECKOUT" show "$D:.claude-plugin/plugin.json" | jq -r .version)
-    sha=$(git -C "$CHECKOUT" rev-parse --short HEAD)
-    wl "$QUEUE" "skills behind origin: checkout $v1 at $sha, origin $v2" "<why>" "<the batch's issues>" "<the board's or milestone's URL>"
-    printf '%s\t%s\t%s\t%s\n' "<batch number>" "$v1" "$sha" "$v2" >> "$SCRATCH/consumer-behind.txt"
-  fi
-fi
-```
-
-`fetch` only updates the remote-tracking refs: it is not a pull, and the run
-still never switches, pulls or merges in the checkout. A fetch or compare
-that fails is not an error: log nothing. When the trees are equal, log
-nothing. Either way go on with the batch: the later batches, and the briefs
-`fia-conductor` fills from the checkout's text, keep following that text
-until the operator pulls the checkout and restarts Claude Code.
+Only when this skill's base directory is under `$CHECKOUT` (the plugin runs
+from a clone inside the target's checkout): read `behind.md`, next to this
+file, and run it once per batch, after the batch's row is logged. From a
+marketplace install, skip this step without a word.
 
 ### 2. Run it through the Factory
 
@@ -289,6 +235,10 @@ its PR, or skipped with the reason, or `agent ended without a result`), and
 the issues filed or commented on for each finding the final report names
 it in. A finding that came from several issues is listed against each of
 them. A retried issue gets a row for each try.
+
+With the board, add each issue the run filed in the target for a finding to
+`consumer-handled.txt`: it waits in `Ready` for the next run, which works
+it on the skill text this run's merges released.
 
 ### 2b. Blockers join the milestone
 
@@ -376,7 +326,8 @@ last try and the blockers filed for it outside the target. List the
 blockers added to the milestone, each with the issue it blocked.
 
 With the board, list the Ready cards left alone (other repositories, pull
-requests, draft issues).
+requests, draft issues) and the issues this run filed and left for the next
+one.
 
 Then the environment actions handed to the operator, the merge whose `:qa`
 image was not verified when a stuck gate stopped the run, the

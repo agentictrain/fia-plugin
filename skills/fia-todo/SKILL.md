@@ -6,17 +6,10 @@ description: Turns a brief, informal description into a well-researched issue (T
 
 # fia-todo: file an issue for the Factory
 
-Turns a short, often vague description into a properly enriched issue on
-GitHub or GitLab, gets the user's sign-off, creates it with `gh` or `glab`,
-and verifies the result matches what was approved. The value this skill adds
-over just running `gh issue create` directly is in five steps: enrichment (step 2), related
-items (step 3), the interview (step 4), the type (step 5) and the size
-(step 5b). A one-line ask
-like "fia config show ignores FIA_FORGE" should turn into a title, a
-description with the concrete details already gathered elsewhere in the
-conversation or the repo, every decision the work depends on settled with
-the user, and the right issue type and size label. It should never be a bare restatement of
-the one-liner.
+A one-line ask ("fia config show ignores FIA_FORGE") becomes an issue with
+the details already gathered in the conversation or the repository, every
+decision the work depends on settled with the user, and the right type and
+size. It is never a bare restatement of the one-liner.
 
 ## Who reads the issue
 
@@ -56,29 +49,16 @@ Shell state does not persist between Bash calls, so set
 `SCRATCH=<that path>` at the start of every command that uses it.
 
 The target is the repository of the current directory, read from its
-`origin` remote. When the user names another one, replace the first line's
-`git remote get-url origin` with its URL (a bare `owner/repo` is
-`https://github.com/owner/repo`), and set `CHECKOUT=` to nothing. Run this
-once. It never prints the remote URL, which can hold a credential:
+`origin` remote. Derive it once:
 
 ```sh
-u=$(git remote get-url origin) || { echo "no origin remote: run from a clone of the target repository"; exit 1; }
-case $u in
-  *://*) u=${u#*://}; u=${u#*@}; HOST=${u%%/*}; HOST=${HOST%%:*}; REPO=${u#*/} ;;
-  *)     u=${u#*@}; HOST=${u%%:*}; REPO=${u#*:} ;;
-esac
-REPO=${REPO%/}; REPO=${REPO%.git}
-CHECKOUT=$(git rev-parse --show-toplevel)
-if [ "$HOST" = github.com ]; then FORGE=github; else FORGE=gitlab; fi
-PROJECT_ENC=$(printf '%s' "$REPO" | sed 's#/#%2F#g')
-printf 'FORGE=%s\nHOST=%s\nREPO=%s\nPROJECT_ENC=%s\nexport GITLAB_HOST=%s\nCHECKOUT=%q\n' \
-  "$FORGE" "$HOST" "$REPO" "$PROJECT_ENC" "$HOST" "$CHECKOUT" > "$SCRATCH/forge.env"
-cat "$SCRATCH/forge.env"
-case $FORGE in
-  github) gh auth status --hostname github.com >/dev/null 2>&1 ;;
-  gitlab) glab auth status --hostname "$HOST" >/dev/null 2>&1 ;;
-esac && echo authenticated || echo "not authenticated on $HOST"
+SCRATCH=<that path> bash "<this skill's folder>/../../scripts/forge-env.sh"
 ```
+
+When the user names another repository, pass it as the argument (its URL,
+or `owner/repo` for github.com): `CHECKOUT` is then empty. The script
+writes `forge.env` and never prints the remote URL, which can hold a
+credential.
 
 github.com is GitHub, through `gh -R "$REPO"`. Any other host is GitLab,
 through `glab api` with `GITLAB_HOST` set to the host and the project path
@@ -604,76 +584,9 @@ re-confirmation. Then redraft per step 6 and present again per step 7.
 
 ## Step 9: Merge (only if the user chose to merge)
 
-Rewrite the merge target's description so it covers both its original scope
-and the todo, in the section structure of step 6. Don't create a new issue
-or post a comment.
-
-- **Keep everything the target already says** unless it is wrong or out of
-  date: its context, attachments and image links, and every task. Keep
-  checked `- [x]` boxes checked. Fold the original text into the matching
-  sections, so the todo reads as part of the issue rather than a block at the
-  end.
-- **Keep its decisions.** Carry over any `### D<n>` it already has, keep their
-  numbers, and number the new ones after them. A decision the interview
-  reversed is rewritten in place with the new answer, and its `Why` says what
-  it replaced. One the context lake contradicts was a branch of the interview
-  (`context-lake.md`, "Check the draft").
-- **Fix stale details** you notice in the original (line anchors that moved,
-  a "separate gap" that is now in scope), and list each fix in the "what
-  changed" list from step 7.
-- **Keep the original request.** Keep the target's `## Original request`
-  quote as it is and add the todo's own prompt below it as a second quote,
-  separated by a blank line. An older target with no such section gets one
-  with the todo's prompt only.
-- **Fill missing sections** (an older issue may have no Business benefit,
-  Non-goals, Decisions, Definition of done or Acceptance tests) the same way
-  as for a new issue: source them, or make them branches of the interview.
-- **Propose a new title** when the merged scope outgrows the old one. Show
-  both titles and let the user pick.
-- **Set the type** from step 5 for the merged scope. It is part of what the
-  user approves, and shown on the `**Type:**` line of step 7.
-- **Re-size the merged scope** with step 5b, and show it on the `**Size:**`
-  line of step 7. The new size replaces any `size:*` label the target has.
-  Its other labels (`factory:*`, `human:*` and so on) stay.
-
-After the user approves the exact text, update the issue with the same
-request pattern as step 10, writing the response to the file steps 11 and 12
-read. Read the target first with "read an issue back" into
-`$SCRATCH/todo-target-before.json`, then build `$REQ`:
-
-```bash
-DESC_FILE="$SCRATCH/todo-description.md"   # the approved description
-REQ="$SCRATCH/todo-create-req.json"
-# GitHub
-jq -n --arg title "<approved title>" --arg type "<Task|Bug|Feature>" \
-  --arg size "<approved size:X>" \
-  --rawfile body "$DESC_FILE" \
-  --slurpfile target "$SCRATCH/todo-target-before.json" \
-  '{title: $title, type: $type, body: $body,
-    labels: ([$target[0].labels[].name | select(startswith("size:") | not)] + [$size])}' \
-  > "$REQ"
-# GitLab: tl is the type label from step 5 ("" for none), typelabels every
-# label of the project that names a type, so an old one is replaced
-jq -n --arg title "<approved title>" --arg tl "<type label or empty>" \
-  --argjson typelabels '<JSON array of the type labels>' \
-  --arg size "<approved size:X>" \
-  --rawfile body "$DESC_FILE" \
-  --slurpfile target "$SCRATCH/todo-target-before.json" \
-  '{title: $title, description: $body,
-    labels: ([$target[0].labels[] | select(startswith("size:") | not)
-              | select(. as $l | $typelabels | index($l) | not)]
-             + [$size] + (if $tl == "" then [] else [$tl] end) | join(","))}' \
-  > "$REQ"
-```
-
-Send it with "update an issue", redirected to
-`$SCRATCH/todo-create-resp.json`. `labels` in the update replaces the whole
-list, which is why the request carries the target's other labels. On GitHub
-with no issue types (step 5), leave `type` out. If the API rejects the
-`type` or `labels` field, report the error, repeat the update without that
-field, and tell the user it must be set by hand. Then link any approved
-related issues (step 11) and verify the issue (step 12) exactly as for a new
-issue. Skip step 10.
+Read [merge.md](merge.md), next to this file, in full and follow it: it
+rewrites the merge target's description to cover both scopes, updates the
+issue in place of step 10, and goes on with steps 11 and 12.
 
 ## Step 10: Create it
 

@@ -704,18 +704,22 @@ headings between `<!-- factory-followups-begin -->` and
 both forges):
 
 ```sh
-sed -n '/factory-followups-begin/,/factory-followups-end/p' \
-  | grep -E '^### F[0-9]+\. '
+sed -n '/<!-- factory-followups-begin -->/,/<!-- factory-followups-end -->/p' \
+  | grep -E '^### F[0-9]+\. ' | sort -u
 ```
 
-An entry is unfiled when no follow-up of the union above (open or closed,
+The markers are matched whole, because the PR's or MR's own summary can
+name the block in prose. The title is the heading's text after
+`### F<n>. `; the same heading listed twice is one entry. An entry is unfiled when no follow-up of the union above (open or closed,
 in any project) has the same title, or when the items block has a
 `- Not filed: F<n>` line for it. A filed follow-up writes no such row. For
 each unfiled entry, log a `followup` row `#N: F<n> listed but not filed`
-with its title and, as evidence, the `fia followup create` row of the
-build job's log (find the job through "the CI runs of a PR or MR" on
-`factory/issue-N`, "a run's jobs" and "a job's log"; write `no log found`
-when you cannot read it). File nothing for it and do not stop: the issue
+with its title and, as evidence, the entry's row of the
+`fia followup create` table in the build run's log: the build run is the
+Factory run of the issue that opened the PR or MR (step 3, or step 2 when
+the build started without an approval), not a CI run of its branch; read
+its `factory` job with "a run's jobs" and "a job's log", and write
+`no log found` when you cannot read it. File nothing for it and do not stop: the issue
 is still merged and the other follow-ups still run. List it as
 `#N: F<n> <title>` under "Left open" in your result. These rows come in
 addition to the numbers found: log `none` only when there are neither.

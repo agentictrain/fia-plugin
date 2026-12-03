@@ -124,6 +124,15 @@ gets it under the old number. So the bump goes in the same PR as the change.
    version`: a mismatch between the two files is only a warning, and
    `plugin.json` silently wins.
 3. Try the changed skill with `--plugin-dir` from a clone of a target project.
+   The Factory's job has no Claude login (`claude -p` prints `Not logged in`),
+   so this try-out runs on a person's host: a plan writes it as a
+   `Kind: check` follow-up of the PR, one per acceptance test it runs, never
+   as a step of the job. The test project such a check acts on is
+   `agentictrain/factor-ia-test` (https://github.com/agentictrain/factor-ia-test),
+   cloned for the run. A try-out that needs something that project lacks (for
+   example a CI workflow with path filters) needs it to gain that setup first,
+   or another project added to this list: a check may name only this
+   repository or a listed project.
 4. Merge the PR to `main`, when the user asks for it.
 5. Check what was published:
 

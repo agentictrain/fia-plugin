@@ -49,13 +49,15 @@ is duplicated in every `SKILL.md` that has one: fix it in all of them.
 `fia-todo` adds `CHECKOUT` (read by `context-lake.sh`), `fia-conductor`
 appends `FACTORY_HOST`, `FACTORY_REPO` and `WORKLOG` (as `fia-outer-loop`
 does the first two when started on its own), and `fia-consumer`
-`BOARD_OWNER` and `BOARD_NUMBER`, which it keeps in `consumer-board.env`
+`QUEUE` and its source's lines (`BOARD_OWNER` and `BOARD_NUMBER`, or
+`MILESTONE` and `MILESTONE_ID`), which it keeps in `consumer.env`
 too and adds back after each `fia-conductor` run rewrites `forge.env`.
 `fia-outer-loop` saves `forge.env` before it invokes `fia-todo`, which
 rewrites it, and puts it back after.
 
 **`fia-consumer` drives the other skills.** It invokes `fia-conductor` once
-per batch of Ready issues (`parallel:<n>`), and answers for the operator
+per batch of its queue (`parallel:<n>`): the target's Ready issues on the
+board, or a milestone's open issues with `milestone:<title>`, and answers for the operator
 wherever `fia-outer-loop` or `fia-todo` would ask inside that run. A change
 to how those two ask (`AskUserQuestion`, the ➡️ recommendation, the
 approval of a draft) is a change to what `fia-consumer` answers.

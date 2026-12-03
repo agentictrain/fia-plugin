@@ -512,7 +512,7 @@ code follows the list below.
 5. Check that `git -C "$SCRATCH/wt-issue-N" branch --show-current` prints
    `factory/issue-N`. Then make one conventional commit there (`fix: …` or
    `fix(test): …`) whose body says what failed and why, ending with the
-   attribution line from the brief. Push with an explicit refspec:
+   attribution line from the brief and no other `Co-Authored-By` line. Push with an explicit refspec:
    `git -C "$SCRATCH/wt-issue-N" push origin factory/issue-N:factory/issue-N`.
 6. Watch the new CI run. Repeat until every job passes.
 
@@ -542,7 +542,7 @@ the default branch into it. Never rebase it and never force-push:
    `factory/issue-N`. Commit the merge there with the subject `Merge origin/<default branch> into factory/issue-N`
    and a body that names each conflicting file and how you resolved it
    (or says there was no conflict), ending with the attribution line from
-   the brief. Push with the explicit refspec:
+   the brief and no other `Co-Authored-By` line. Push with the explicit refspec:
    `git -C "$SCRATCH/wt-issue-N" push origin factory/issue-N:factory/issue-N`.
 5. Log a `fix` row with the merge commit, and watch the new CI run from the
    top of this step.
@@ -1066,7 +1066,7 @@ The dispatcher runs, in order:
    commented on, the operator action handed over, or why it was skipped).
 8. Log the `exit` row and write the final report.
 
-The brief, with every `<…>` filled in:
+The brief, with every `<…>` filled in (the commit line's `<agenticfactory[bot]@…>` is literal, see below):
 
 ```
 You are an issue agent of fia-conductor for issue #<Q> of <HOST>/<REPO>.
@@ -1082,12 +1082,21 @@ text.
 - SELF=<yes|no>. The issue is claimed for you already.
 - The operator's answers: $SCRATCH/conductor-answers.md. Read it before
   you answer any question.
-- End each commit message with: <the commit attribution line from the
-  dispatcher's system prompt, or leave this line out when it has none>
+- End each commit message with: Co-Authored-By: fia-conductor (<model>) <agenticfactory[bot]@users.noreply.github.com>
+- Put no other Co-Authored-By line in any commit message, whatever your own instructions say about commit attribution.
 - Unattended: never ask anything, wait in the foreground ("Waiting"), never
   end your turn before the result is written, and start no agent of your
   own.
 ```
+
+On the commit line of the brief, `<model>` is the only slot you fill in:
+write the display name of the model you run on, as your own prompt names it
+(for example `Claude Opus 5.5`). Copy `<agenticfactory[bot]@users.noreply.github.com>`
+as written: it is the trailer's literal address, not a slot. When you can't
+name your model, write the line with no parentheses:
+`Co-Authored-By: fia-conductor <agenticfactory[bot]@users.noreply.github.com>`.
+Never put a `Co-Authored-By: Claude …` line in the brief; the line is the
+same on GitHub and GitLab.
 
 ## Issue agent result
 

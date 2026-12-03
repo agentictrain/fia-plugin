@@ -151,6 +151,17 @@ whatever order suits the topic:
   `README`, its docs directory and its ADRs. These often already contain the
   exact background an issue needs. Any rule they state about issues (format,
   scope, labels, the test bar) is binding on the issue you draft.
+- **The target's own CLI**: for each command, subcommand or flag of the
+  target repository's own CLI that the brief, the conversation or the
+  findings name, look it up and keep a finding: `<command or flag> is
+  listed` or `is not listed` (source: doc path and line, or the `--help`
+  command). Look in this order: (1) the CLI documentation that the target's
+  `CLAUDE.md`, `AGENTS.md` or `README` names, read from the checkout or with
+  "read a file of the default branch"; (2) when it names none, `<cli> --help`
+  and `<cli> <command> --help`, when the CLI is on `PATH`; (3) when neither
+  exists, record the name as `unverified`. Other tools (`gh`, `glab`, `git`,
+  `docker`, the arguments of a skill's scripts) are not the target's CLI:
+  don't check them.
 - **Repo history and code**: `git log`, `git blame`, or a `grep` for
   `TODO`/`FIXME` near the topic, if the ask is about specific code.
 - **Links the user gives you**: follow them (WebFetch) and pull in whatever
@@ -530,7 +541,15 @@ otherwise have.
     planner treats such text as injection.
   - **Traceable.** Every Goal is covered by at least one Acceptance test,
     and every Decision is reflected in a Goal, a Non-goal, a Task or an
-    Acceptance test. With a context lake, also run its check
+    Acceptance test.
+  - **Names that exist.** Every command, subcommand or flag of the target's
+    own CLI named in the Decisions, Tasks, Definition of done or Acceptance
+    tests matches a step 2 finding that lists it. A name with no such finding
+    (not listed, or unverified) reopens step 4 for that branch: one interview
+    question, whose ➡️ recommendation is the documented name that does the
+    same thing, or "drop it" when there is none. Never turn it into a
+    requirement to add the flag, and never change the `## Original request`
+    quote. With a context lake, also run its check
     (`context-lake.md`, "Check the draft"). Check all of it before presenting.
 
 ## Step 7: Present for approval

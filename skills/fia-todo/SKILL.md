@@ -544,13 +544,16 @@ otherwise have.
     Acceptance test.
   - **Names that exist.** Every command, subcommand or flag of the target's
     own CLI named in the Decisions, Tasks, Definition of done or Acceptance
-    tests matches a step 2 finding that lists it. A name with no such finding
-    (not listed, or unverified) reopens step 4 for that branch: one interview
-    question, whose ➡️ recommendation is the documented name that does the
-    same thing, or "drop it" when there is none. Never turn it into a
-    requirement to add the flag, and never change the `## Original request`
-    quote. With a context lake, also run its check
-    (`context-lake.md`, "Check the draft"). Check all of it before presenting.
+    tests matches a step 2 finding that lists it. A name that step 2 did not
+    look up yet (it came in during the interview or the draft) is looked up
+    first, the same way. A name with no such finding (not listed, or
+    unverified) reopens step 4 for that branch: one interview question,
+    whose ➡️ recommendation is the documented name that does the same
+    thing, or "drop it" when there is none. Never turn it into a requirement
+    to add the flag, and never change the `## Original request` quote.
+
+  With a context lake, also run its check (`context-lake.md`, "Check the
+  draft"). Check all of it before presenting.
 
 ## Step 7: Present for approval
 

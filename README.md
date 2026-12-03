@@ -49,7 +49,10 @@ Factory installed. It holds four skills:
   you (every finding filed, every `fia-todo` recommendation taken), stops
   on the Factory's own repository when a merge's `:qa` image could not be
   verified, and reports each issue with its batch, outcome and the issues
-  filed for its findings.
+  filed for its findings. When it runs from its own repository's checkout
+  and the run's merges leave the skills behind origin, the report names the
+  batches that ran on the older text and says to pull the checkout and
+  restart Claude Code.
 
 The skills work from a clone of the project. They read the target from its
 `origin` remote and use `gh` on github.com and `glab` on any other host,

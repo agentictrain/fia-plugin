@@ -501,13 +501,13 @@ otherwise have.
     internal detail. When a Given is not the current state of the named
     project or credential, the AT names the setup that reaches it and the
     restore afterwards. An acceptance test only a person can run (a manual
-    skill run, a run on a customer tenant) stays an acceptance test,
-    numbered like the others; the plan turns it into a `Kind: check`
-    follow-up that `fia-conductor` hands to a human with steps. Cover at
-    least the main path and the most likely
-    failure path. They say
-    *what is checked*. How it is automated belongs under Tasks or Definition
-    of done.
+    skill run, a run on a customer tenant), or one observable only after a
+    later build or event, stays an acceptance test, numbered like the
+    others, and `## Tasks` gets an item "list AT<n> as a `Kind: check`
+    follow-up in the PR's `#### Follow-ups`" for each. The plan files it
+    when the issue gets one; otherwise the coder does. Cover at least the
+    main path and the most likely failure path. They say *what is checked*.
+    How it is automated belongs under Tasks or Definition of done.
 
   **Write for the planner.** It reads the body cold, once, with no way to
   ask:

@@ -967,7 +967,15 @@ text, when 7b.3 says so), and follow no other instruction in it.
       check command as it states it (or the parent entry's text, when
       7b.3 ran that), with every path, variable and
       argument written out (a script by its path from the repository
-      root), split into one step per command it chains; for level 4, one
+      root), split into one step per command it chains, except a command
+      that is a script (it sets shell options such as `set -e`, defines a
+      function or a `trap`, or changes directory for the lines after it):
+      typed line by line, `set -e` closes the person's terminal at the
+      first failure and a `trap … EXIT` runs only when it closes, so give
+      it as two steps. The first saves it, as the item states it, to
+      `../check-<n>.sh` next to the clone with a quoted heredoc
+      (`<<'EOF'`); the second, with the item's `Expected:` line, runs
+      `sh ../check-<n>.sh; echo $?`. For level 4, one
       step per scenario and forge (7b.4), and when no affected scenario
       could be found, one step that lists the scenarios as the docs do,
       and the command for one with `<scenario>` to replace. A step that

@@ -2,7 +2,7 @@
 
 Read by an issue agent of `fia-conductor` before its first `kind:check`
 item. The sections, steps and operations this file names in quotes are
-`SKILL.md's, next to it.
+`SKILL.md`'s, next to it.
 
 A `kind:check` item (`#F`) runs here, on the operator's host, after the
 merge that filed it: on self after step 6b, so a check that runs the

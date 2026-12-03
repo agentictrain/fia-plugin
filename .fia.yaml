@@ -3,3 +3,7 @@ plan_approval_required: always
 verbose: true
 
 github_project: https://github.com/orgs/agentictrain/projects/4
+
+
+stage_planning_enabled: L,XL
+stage_security_gate_enabled: never

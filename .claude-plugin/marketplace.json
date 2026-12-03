@@ -11,7 +11,7 @@
       "name": "fia",
       "source": "./",
       "description": "Skills for operating the Factory on a project it is installed on: fia-todo, fia-conductor (each issue in its own agent, parallel:<n> at once, kind:check follow-ups validated on the host, each issue's friction researched and the run's findings filed once), fia-outer-loop and fia-consumer (the project's own Ready issues, or a milestone's, in parallel:<n> batches).",
-      "version": "0.8.1"
+      "version": "0.8.2"
     }
   ]
 }

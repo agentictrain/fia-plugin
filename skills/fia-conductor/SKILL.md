@@ -455,12 +455,12 @@ complex `**`) or a file list that may be cut off (100 or more files from
 poll for no run: log a `ci` row `#N: no CI configured` with the workflow or
 pipeline files you read and the filter that matches none of the files
 (for example `ci.yml push paths matches none of the PR's files`) as
-evidence, read the PR's or MR's diff against
-each of the issue's acceptance tests, and go to step 6 once "whether a PR
-or MR can merge" says it can. A diff that does not do what an acceptance
-test asks is a failing job: fix it as below, from step 2. Read the
-operation again after each push to the branch in this step: a fix commit can
-change the files and start CI.
+evidence, read the PR's or MR's diff against each of the issue's acceptance
+tests (a `grep` from them or its definition of done runs as `command grep`:
+Claude Code's `grep` is ugrep), and go to step 6 once "whether a PR or MR
+can merge" says it can. A diff that does not do what an acceptance test asks
+is a failing job: fix it as below, from step 2. Read the operation again after
+each push to the branch in this step: a fix commit can change the files and start CI.
 
 When CI is configured, find the PR's or MR's CI runs ("the CI runs of a PR or MR") and wait for
 the newest. Read its jobs ("a run's jobs"). The repository's

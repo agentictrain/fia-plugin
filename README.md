@@ -36,8 +36,9 @@ Factory installed. It holds four skills:
   installed on, deriving the Factory's and the plugin's repositories rather
   than naming them. `/fia-outer-loop <findings file>` starts from findings
   already researched, as `fia-conductor` passes them.
-- `fia-consumer` drains the `Ready` column of the project's GitHub Project,
-  unattended. With `parallel:<n>` it takes the top `n` Ready issues as a
+- `fia-consumer` drains the project's own issues from the `Ready` column of
+  its GitHub Project, unattended, leaving the cards of other repositories
+  on the board alone. With `parallel:<n>` it takes the top `n` as a
   batch and runs the batch through one `fia-conductor` run, `n` issues at
   once; without it, one issue per run. It answers the run's questions for
   you (every finding filed, every `fia-todo` recommendation taken), stops

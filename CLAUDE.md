@@ -133,6 +133,13 @@ gets it under the old number. So the bump goes in the same PR as the change.
    example a CI workflow with path filters) needs it to gain that setup first,
    or another project added to this list: a check may name only this
    repository or a listed project.
+   A try-out check of the plugin itself runs from a fresh clone of this
+   repository made for it, `gh repo clone agentictrain/fia-plugin
+   "$(mktemp -d)/fia-plugin"`, and its command starts by making that clone.
+   It never runs from an existing checkout, as the test project's doesn't:
+   the checks switch branches and move `.audit/` files, and in an operator's
+   checkout that detaches their branch and takes the worklog of a live
+   `fia-conductor` run from under it.
 4. Merge the PR to `main`, when the user asks for it.
 5. Check what was published:
 

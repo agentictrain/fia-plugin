@@ -29,8 +29,9 @@ Factory installed. It holds four skills:
   to fix is the only one the run asks.
 - `fia-outer-loop` turns what went wrong while operating the Factory into
   filed fixes. It collects the errors, confusions and misleading docs of the
-  session (or of the latest Factory transcripts), researches each one until
-  it knows whether the fix belongs to the Factory, this plugin, the project
+  session (or of the latest Factory transcripts), logs each in the project's
+  friction log (`.audit/friction.tsv`), researches those that blocked an
+  issue or recurred until it knows whether the fix belongs to the Factory, this plugin, the project
   or the environment, asks which to fix, and files each through `fia-todo`.
   It works on the Factory's own repository and on any project the Factory is
   installed on, deriving the Factory's and the plugin's repositories rather
@@ -49,7 +50,8 @@ Factory installed. It holds four skills:
   you (every finding filed, every `fia-todo` recommendation taken), stops
   on the Factory's own repository when a merge's `:qa` image could not be
   verified, and reports each issue with its batch, outcome and the issues
-  filed for its findings. When it runs from its own repository's checkout
+  filed for its findings. On the board, the issues the run itself files wait
+  in `Ready` for the next run. When it runs from its own repository's checkout
   and the run's merges leave the skills behind origin, the report names the
   batches that ran on the older text and says to pull the checkout and
   restart Claude Code.

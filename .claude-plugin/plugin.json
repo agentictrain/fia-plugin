@@ -1,7 +1,7 @@
 {
   "name": "fia",
   "description": "Skills for operating the Factory on a project it is installed on: file issues the Factory can plan from (fia-todo) and run issues through the Factory to merge, each in its own agent and several at once with parallel:<n>, validating kind:check follow-ups on the host (fia-conductor), learning from each issue's friction and filing the findings of a run once, merged across its issues (fia-outer-loop), and work the project's own issues in a GitHub Project's Ready column, or a milestone to the end, through them in batches of parallel:<n> (fia-consumer). GitHub and GitLab.",
-  "version": "0.8.13",
+  "version": "0.9.0",
   "author": {
     "name": "agentictrain"
   }

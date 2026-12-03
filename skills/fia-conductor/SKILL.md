@@ -87,13 +87,29 @@ with that message and leave `gh auth login` or
 Then derive the repository the Factory itself lives in, and append it to
 `forge.env`:
 
-- **GitHub**: the `uses: <owner>/<repo>@<ref>` line of the step that handles
-  the event in `.github/workflows/factory.yml`:
+- **GitHub**: the `org.opencontainers.image.source` label of the image the
+  "Show the build" step of `.github/workflows/factory.yml` runs, the
+  `docker run … <image> version` line. The `uses:` line of the step that
+  handles the event names the action's repository, not the Factory's:
+
+  ```sh
+  image=$(sed -n -E 's#^.*docker run .* ([^[:space:]]+) version.*#\1#p' .github/workflows/factory.yml | head -1)
+  docker buildx imagetools inspect "$image" \
+    --format '{{index .Image.Config.Labels "org.opencontainers.image.source"}}'
+  ```
+
+  The label is a URL as in the GitLab bullet. Only when `$image` is empty
+  (the workflow has no `docker run … version` line), fall back to the
+  `uses: <owner>/<repo>@<ref>` line, and never take
+  `agentictrain/fia-github-action` or an `actions/` repository from it:
 
   ```sh
   sed -n -E 's#^[[:space:]-]*uses:[[:space:]]*([^/@[:space:]]+/[^/@[:space:]]+)@.*#\1#p' \
-    .github/workflows/factory.yml | grep -v '^actions/'
+    .github/workflows/factory.yml | grep -v -E '^(actions/|agentictrain/fia-github-action$)'
   ```
+
+  When neither gives a repository, stop with a message that names
+  `.github/workflows/factory.yml` or the command that failed.
 - **GitLab**: the `org.opencontainers.image.source` label of the image the
   `factory` job runs. The job is in `.gitlab/factory-ci.yml`, or in
   `.gitlab-ci.yml` when the project has no such file. When its `image:`

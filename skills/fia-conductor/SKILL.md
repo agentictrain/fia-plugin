@@ -658,7 +658,7 @@ result ("Issue agent result") and end.
 ### 7b. Validate a check
 
 A `kind:check` item (`#F`) is validated on the operator's host, after the
-merge that filed it, with no Factory run. Read `check.md`, next to this
+merge that filed it, with no Factory run on the target. Read `check.md`, next to this
 file, in full before your first one, and follow it: its items are 7b.1 to
 7b.8.
 

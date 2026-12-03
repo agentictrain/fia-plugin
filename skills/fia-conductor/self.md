@@ -40,9 +40,9 @@ retry or merge.
   `touch "$SCRATCH/qa-gate/stuck"`, log a `gate` row, and name it in your
   result under "Factory root causes not fixed".
 
-Every retry takes the gate as a trigger does, whatever starts it: "When
-the Factory fails" (a fault in the issue itself or in the Factory), and the
-one retry of a run that was cancelled ("Rules").
+Every retry, and a check job (`check.md` 7b.3) that starts a Factory run on
+a test project, takes the gate as a trigger does: "When the Factory fails",
+the one retry of a cancelled run ("Rules"). The job holds it to its exit code.
 
 A merge holds the gate from before the merge until its image is verified,
 so two merges of this run never wait for `:qa` at the same time, and step

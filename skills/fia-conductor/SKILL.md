@@ -439,17 +439,20 @@ Read the outcome from the issue:
   read the plan's `## Open Questions` ("read a plan"). When the operator
   answered none of them, or answered each the way its `Recommendation:`
   does, go to step 3: the coder follows the recommendations. When the
-  operator gave a different answer to one, comment `/factory replan` with
-  one line per answered question (`Q<n>: <answer>`), log it, watch the run
+  operator gave a different answer to one, post one comment whose
+  first line is `/factory replan` alone, then one `Q<n>: <answer>` line per
+  answered question below it (the Factory starts a run only for a comment
+  that starts with `/factory`, so the command goes first), log it, watch the run
   as in this step, and read the outcome again. The questions the operator
   did not answer keep their recommendations (see "Answering questions").
 - `Plan (NOT_APPROVED, …)`: read the plan's open questions and the
   reviewer's points. Answer each one from, in this order, the operator's
   words, the issue, and the default ("Answering questions"). When every
   answer matches what the plan already does, approve anyway (step 3).
-  Otherwise comment `/factory replan` with the answers (`Q<n>: <answer>`
-  for an open question, one line per reviewer point) and watch the run as
-  in this step. A point with no default takes your own recommendation
+  Otherwise post one comment whose first line is `/factory replan` alone,
+  then the answers below it (`Q<n>: <answer>` for an open question, one line
+  per reviewer point): the Factory starts a run only for a comment that
+  starts with `/factory`. Watch the run as in this step. A point with no default takes your own recommendation
   ("Answering questions").
 - No awaiting-input label, and a build already started (the repository's
   `plan_approval_required` is not `always`): skip step 3.

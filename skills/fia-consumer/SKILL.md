@@ -1,14 +1,16 @@
 ---
 name: fia-consumer
-description: Drains the `Ready` column of the GitHub Project named by the target repository's `github_project` setting, unattended. It takes the top issues of the column in batches of `parallel:<n>` (default one) and runs each batch through one `/fia-conductor` run, whose issue agents each research the friction of their own issue and whose end files the findings through `/fia-outer-loop`, merged across the batch. It answers for the operator, approving every finding and taking every recommendation of the `/fia-todo` interviews, and goes back for the next batch until the column is empty. Takes an optional `parallel:<n>`. Use when the operator invokes `/fia-consumer`, or asks to "consume the Ready column", "work the board" or "drain the Ready issues".
+description: Drains the target repository's own issues from the `Ready` column of the GitHub Project named by its `github_project` setting, unattended, leaving the cards of other repositories where they are. It takes the top issues of that queue in batches of `parallel:<n>` (default one) and runs each batch through one `/fia-conductor` run, whose issue agents each research the friction of their own issue and whose end files the findings through `/fia-outer-loop`, merged across the batch. It answers for the operator, approving every finding and taking every recommendation of the `/fia-todo` interviews, and goes back for the next batch until no issue of the repository is left in `Ready`. Takes an optional `parallel:<n>`. Use when the operator invokes `/fia-consumer`, or asks to "consume the Ready column", "work the board" or "drain the Ready issues".
 argument-hint: "[parallel:<n>]"
 ---
 
 # fia-consumer: work the board's Ready column, a batch at a time
 
 You are the operator of the Factory on the target repository, and the run is
-unattended. The board decides the queue: the top issues of its `Ready`
-column go next, up to `parallel:<n>` of them at once. One `fia-conductor`
+unattended. The board decides the queue: the target repository's issues in
+its `Ready` column, top first, go next, up to `parallel:<n>` of them at
+once. The queue is only ever the target's: a card of another repository is
+never picked, whatever its place in the column. One `fia-conductor`
 run takes each batch to merge, and at its end files, through
 `fia-outer-loop`, what the batch's issues taught. You answer every question
 they would put to the operator yourself (see "Answering for the operator").
@@ -98,15 +100,17 @@ grep -q '^BOARD_NUMBER=' "$SCRATCH/forge.env" || cat "$SCRATCH/consumer-board.en
 . "$SCRATCH/forge.env"
 gh project item-list "$BOARD_NUMBER" --owner "$BOARD_OWNER" --limit 1000 --format json > "$SCRATCH/board.json"
 jq -r --arg repo "$REPO" '.items[]
-  | select(.status == "Ready" and .content.type == "Issue" and .content.repository == $repo)
+  | select(.status == "Ready" and .content.type == "Issue"
+           and ((.content.repository // "") | ascii_downcase) == ($repo | ascii_downcase))
   | "\(.content.number)\t\(.content.title)"' "$SCRATCH/board.json"
 ```
 
-`item-list` returns the items in the board's own order, so the first line is
-the top of the column. A Project can hold the cards of several repositories:
-the column's cards of other repositories, its pull requests and its draft
-issues are not this run's. Leave them where they are and count them for the
-final report.
+The lines it prints are the queue: the target's issues in `Ready`, in the
+board's own order, so the first line is the top. GitHub matches repository
+names case-insensitively, and so does the filter. A Project can hold the
+cards of several repositories: the column's cards of other repositories, its
+pull requests and its draft issues are not this run's. Leave them where they
+are and count them for the final report.
 
 ## Worklog and state
 
@@ -129,10 +133,11 @@ memory: read them back at every pick.
 
 ### 1. Pick a batch
 
-Read the Ready column. The batch is its first `<n>` issues whose numbers are
-not in `consumer-handled.txt`, top first, or all of them when fewer are
-left. When there is none, the column is empty for this run: go to "Final
-report". Add every issue of the batch to `consumer-handled.txt` before
+Read the Ready column. The batch is the first `<n>` lines of the queue it
+prints whose numbers are not in `consumer-handled.txt`, top first, or all
+of them when fewer are left: every issue of a batch is the target's. When
+there is none, the queue is empty for this run, even with other
+repositories' cards still in `Ready`: go to "Final report". Add every issue of the batch to `consumer-handled.txt` before
 anything else, so an issue that `fia-conductor` skips and leaves in `Ready`
 is never picked twice. Log a `board` row.
 

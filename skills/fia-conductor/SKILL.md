@@ -141,6 +141,7 @@ call prints its error JSON on stdout.
 | wait for a run (see "Waiting") | `for i in $(seq 5); do s=$(gh run view <id> -R "$REPO" --json status --jq .status); [ "$s" = completed ] && break; sleep 30; done; echo "$s"`, again until it prints `completed` (the `watch` subcommand can exit 0 while the run is still `in_progress`) | `for i in $(seq 5); do s=$(glab api "projects/$PROJECT_ENC/pipelines/<id>" \| jq -r .status); case $s in success\|failed\|canceled\|skipped) break;; esac; sleep 30; done; echo "$s"`, again until it prints `success`, `failed`, `canceled` or `skipped` |
 | a run's jobs | `gh run view <id> -R "$REPO" --json conclusion,jobs` | `glab api "projects/$PROJECT_ENC/pipelines/<id>/jobs" \| jq '[.[] \| {id, name, stage, status}]'` |
 | a job's log | `gh api "repos/$REPO/actions/jobs/<job-id>/logs"` (`gh run view --log-failed` can fail with a permission error on its cache) | `glab api "projects/$PROJECT_ENC/jobs/<job-id>/trace"` |
+| rerun a job | `gh run rerun <id> -R "$REPO" --job <job-id>`, then "wait for a run" on the same `<id>`, then "a run's jobs" again and read the rerun job's log ("a job's log") with the job id that list now shows | `glab api --method POST "projects/$PROJECT_ENC/jobs/<job-id>/retry"`: the new job id is `.id`. Wait for it: `for i in $(seq 5); do s=$(glab api "projects/$PROJECT_ENC/jobs/<new id>" \| jq -r .status); case $s in success\|failed\|canceled) break;; esac; sleep 30; done; echo "$s"`, again until it prints `success`, `failed` or `canceled`; then read `glab api "projects/$PROJECT_ENC/jobs/<new id>/trace"` |
 | open PR or MR of a branch | `gh pr list -R "$REPO" --state open --head <branch> --json number,url,title` | `glab api "projects/$PROJECT_ENC/merge_requests?state=opened&source_branch=<branch, URL-encoded>" \| jq '[.[] \| {number: .iid, url: .web_url, title}]'` |
 | the CI configured for PRs or MRs (after `git -C "$CHECKOUT" fetch -q origin`) | `git -C "$CHECKOUT" ls-tree --name-only origin/<default branch> .github/workflows/`, then `git -C "$CHECKOUT" show origin/<default branch>:<file>` for each file but `factory.yml`: configured when one of them has `pull_request`, `pull_request_target` or `push` under `on:` | `git -C "$CHECKOUT" show origin/<default branch>:.gitlab-ci.yml`: not configured when the file is missing, when its `workflow: rules` start a pipeline only for `$CI_PIPELINE_SOURCE == "trigger"`, or when every job in it is the Factory's `factory` job or comes from `.gitlab/factory-ci.yml` |
 | the CI runs of a PR or MR | `gh run list -R "$REPO" --branch <branch> --limit 3 --json databaseId,workflowName,status,conclusion,headSha` | `glab api "projects/$PROJECT_ENC/merge_requests/<mr>/pipelines" \| jq '[.[] \| {id, status, sha}]'` |
@@ -520,6 +521,25 @@ If the same job fails three times for different reasons, or the fix would
 change the issue's decisions, do not ask: leave the PR or MR open,
 log a `skip` row with the reason and the run IDs, and go on to the next
 issue (a follow-up's sibling, or your result). Name it in your result.
+
+When every job passes, and before the mergeability check, read the log of
+each job that ran tests ("a job's log") and keep the lines that show a test
+that passed only on retry: a failed attempt before the pass, for example
+`attempt 1: <reason>` before `PASS: <test>`
+(`grep -E 'attempt [0-9]+:|PASS:'`). Then decide from the PR's or MR's diff
+whether it changes the code, prompt or fixture that test exercises. If it
+does not, the retry is the flake the retry exists for: the job counts as
+passing, with no rerun. If it does, the job does not count as passing yet:
+the retry is evidence against the change. Rerun that test with the narrowest
+command the target's `CLAUDE.md` or `AGENTS.md` allows, in the branch's
+worktree (step 2 of the failing-job list), with any secret loaded as in step
+4 of that list; when it cannot run locally, "rerun a job". Log one `ci` row
+`#N: <test> passed only on retry` with the retry line as `why`, the run or
+job id as evidence and `rerun passed` or `rerun failed` as result. Go on
+only when the rerun passes on its first attempt (a pass after a retry fails
+this check again). When it fails, it is a failing job: follow the
+failing-job list from item 1, then watch the new run (item 6); this rule
+reads that run's green jobs again.
 
 When every job passes, check "whether a PR or MR can merge". The default
 branch can move while CI runs, for example when another PR or MR lands,

@@ -697,6 +697,29 @@ Take the union, keep the open ones, and order them oldest first. Log one
 can live in another project (the `followup_projects` option); log it and
 leave it out, since this run covers only the target repository.
 
+Then look for entries the PR or MR lists but the Factory never filed. The
+Factory lists every entry it was asked to file under `### F<n>. <title>`
+headings between `<!-- factory-followups-begin -->` and
+`<!-- factory-followups-end -->` of the same body ("read a PR or MR", on
+both forges):
+
+```sh
+sed -n '/factory-followups-begin/,/factory-followups-end/p' \
+  | grep -E '^### F[0-9]+\. '
+```
+
+An entry is unfiled when no follow-up of the union above (open or closed,
+in any project) has the same title, or when the items block has a
+`- Not filed: F<n>` line for it. A filed follow-up writes no such row. For
+each unfiled entry, log a `followup` row `#N: F<n> listed but not filed`
+with its title and, as evidence, the `fia followup create` row of the
+build job's log (find the job through "the CI runs of a PR or MR" on
+`factory/issue-N`, "a run's jobs" and "a job's log"; write `no log found`
+when you cannot read it). File nothing for it and do not stop: the issue
+is still merged and the other follow-ups still run. List it as
+`#N: F<n> <title>` under "Left open" in your result. These rows come in
+addition to the numbers found: log `none` only when there are neither.
+
 Leave out, too, every follow-up that has a label starting with `human:`
 (such as `human:to-validate`): it asks for something only a human can do,
 and the Factory would only fail on it. Do not add `factory:start` to it.
@@ -1000,7 +1023,9 @@ and before you write your result, learn from what they went through. Read
 sections "Target and owners" (which sources the `forge.env` the dispatcher
 wrote) and "Collect and research" (Steps 1 and 2), with this conversation as
 the source: the CI failures, fixes, retries, Factory faults, unclear
-instructions and defaults of your issue and its follow-ups. Research each
+instructions and defaults of your issue and its follow-ups, and each entry
+that step 7 found listed but not filed (a Factory fault: it listed the entry
+and did not file it, an observation of that issue). Research each
 finding yourself, one after another: start no agent. Ask nothing and file
 nothing: the dispatcher files the findings of the whole run.
 
@@ -1205,6 +1230,8 @@ each heading, `none` when it has nothing:
 `no CI` under fix commits for a merge with no CI configured)
 
 ## Left open
+(including each follow-up entry the PR or MR lists but the Factory did not
+file, as `#N: F<n> <title>`)
 ## Follow-ups in another project
 ## Checks validated
 | item | command | result |
@@ -1329,7 +1356,8 @@ an issue of the queue), PR or MR, the fix commits you added (with one
 sentence each on what failed, and `no CI` for a merge with no CI
 configured), and the merge time. Then list the issues left
 open and why (bigger than the limit, no size label, already running, or
-skipped by this run, with the reason; with `label:<name>`, name the label), any
+skipped by this run, with the reason; with `label:<name>`, name the label), each follow-up entry
+listed in a PR or MR but not filed by the Factory (issue, `F<n>`, title), any
 follow-ups filed in another project, a section "Checks validated" with each
 `kind:check` item the run closed (item, command, result, and the Bug when
 one was needed), a section "Follow-ups waiting for a

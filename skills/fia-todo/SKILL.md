@@ -474,7 +474,9 @@ otherwise have.
     issue to cover but that are out of scope, each with the reason or the
     issue or milestone that covers it (`GitHub follow-ups: M4`). "None" is
     almost never right. If nothing is excluded, the interview missed the
-    scope branch.
+    scope branch. A Non-goal may say who runs a test only a person can run
+    (for example "the operator runs it by hand"), never that the Factory or
+    `fia-conductor` must not run or track it.
   - **Decisions** (required): every decision settled in step 4, so the
     planner treats it as a requirement, not an assumption. Use one entry per
     decision, numbered as in the confirmed summary, in this shape:
@@ -518,7 +520,11 @@ otherwise have.
     output or exit code, a comment on an issue, an MR or PR state), not an
     internal detail. When a Given is not the current state of the named
     project or credential, the AT names the setup that reaches it and the
-    restore afterwards. Cover at least the main path and the most likely
+    restore afterwards. An acceptance test only a person can run (a manual
+    skill run, a run on a customer tenant) stays an acceptance test,
+    numbered like the others; the plan turns it into a `Kind: check`
+    follow-up that `fia-conductor` hands to a human with steps. Cover at
+    least the main path and the most likely
     failure path. They say
     *what is checked*. How it is automated belongs under Tasks or Definition
     of done.

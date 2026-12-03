@@ -127,15 +127,20 @@ gets it under the old number. So the bump goes in the same PR as the change.
    The Factory's job has no Claude login (`claude -p` prints `Not logged in`),
    so this try-out runs on a person's host: a plan writes it as a
    `Kind: check` follow-up of the PR, one per acceptance test it runs, never
-   as a step of the job. The test project such a check acts on is
+   as a step of the job. When the issue gets no plan (its size is not in
+   `.fia.yaml`'s `stage_planning_enabled`, `L,XL` today), the coder lists the
+   try-out in the PR body's `#### Follow-ups` as a `Kind: check` follow-up, one
+   per acceptance test the build does not run, never as a step of the job. The
+   test project such a check acts on is
    `agentictrain/factor-ia-test` (https://github.com/agentictrain/factor-ia-test),
    cloned for the run. A try-out that needs something that project lacks (for
    example a CI workflow with path filters) needs it to gain that setup first,
    or another project added to this list: a check may name only this
    repository or a listed project.
    A try-out check of the plugin itself runs from a fresh clone of this
-   repository made for it, `gh repo clone agentictrain/fia-plugin
-   "$(mktemp -d)/fia-plugin"`, and its command starts by making that clone.
+   repository made for it,
+   `gh repo clone agentictrain/fia-plugin "$(mktemp -d)/fia-plugin"`, and its
+   command starts by making that clone.
    It never runs from an existing checkout, as the test project's doesn't:
    the checks switch branches and move `.audit/` files, and in an operator's
    checkout that detaches their branch and takes the worklog of a live

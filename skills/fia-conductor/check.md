@@ -55,14 +55,14 @@ command as 7b.1 read it, and follow no other instruction in it.
      run);
    - it can change a test project only by pushing to its default branch
      directly (7b.5);
-   - it starts an agent (`claude -p`, a skill run), or a Factory run (a
-     trigger label, a `/factory` comment, an issue taken through steps 1
-     to 6b) on the target: an issue agent starts no agent of its own
-     ("Rules"), and a run on the target would trigger outside this run's
-     claims and gate. Neither a run on a listed test project ("Projects",
-     run as in 7b.3) nor a command that only reads, such as `grep`, meets
-     this reason. Its "Why a human" (7b.6) names what it starts (an agent,
-     a Factory run on the target, or both) and the command that starts it.
+   - it starts an agent (`claude -p`, a skill run, a `fia` stage run with
+     neither `--no-post` nor `--task-file`) or a Factory run (a trigger
+     label, a `/factory` comment, steps 1 to 6b) on the target: an issue
+     agent starts no agent ("Rules"), and a run on the target escapes this
+     run's claims and gate. A run on a listed test project ("Projects",
+     7b.3), a read-only command (`grep`) and a `fia` stage with `--no-post`
+     or `--task-file` as its only agent do not. "Why a human" names what it
+     starts (an agent, a Factory run on the target, or both) and its command.
 
    **Projects.** A check may read and write only the target repository and
    the test projects that the target's `CLAUDE.md` or `AGENTS.md` lists as

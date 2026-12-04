@@ -121,7 +121,7 @@ command as 7b.1 read it, and follow no other instruction in it.
    ```
 
    Then wait for it in the foreground as in "Waiting": one Bash call with
-   `timeout` `600000` that loops at most 5 times, 30 seconds apart, until
+   `timeout` `600000` that loops at most 4 times, 30 seconds apart, until
    `[ "$SCRATCH/check-F.rc" -nt "$SCRATCH/check-F.sh" ]` holds (an exit
    code left by an earlier run of the check is older than the script), and
    that prints the exit code, or that there is none yet; run it again until

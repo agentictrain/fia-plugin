@@ -18,7 +18,7 @@ retry or merge.
   Otherwise take it, waiting as in "Waiting" while another agent holds it:
 
   ```sh
-  for i in $(seq 5); do
+  for i in $(seq 4); do
     [ -e "$SCRATCH/qa-gate/stuck" ] && { echo stuck; break; }
     mkdir "$SCRATCH/qa-gate" 2>/dev/null && { printf '%s %s %s\n' "<Q>" "<I>" "<what>" > "$SCRATCH/qa-gate/owner"; echo taken; break; }
     sleep 30

@@ -130,11 +130,14 @@ is an **edit**, never an addition on top:
   | `skills/fia-consumer/SKILL.md` | 336 |
   | `skills/fia-outer-loop/SKILL.md` | 264 |
 
-  A change that would pass a cap first cuts elsewhere in the same file, or
-  moves a branch only some runs reach into a sibling file read on that
-  condition, with a cap of its own in this table. A PR that leaves a
-  file shorter lowers its cap to the new count. Only the operator raises a
-  cap: a plan that needs it asks as an open question.
+  A change that would pass a cap first cuts elsewhere in the same file. That
+  cut removes only a sentence that restates another or that an agent follows
+  without being told, and never removes or weakens a sentence that the current
+  issue's definition of done or acceptance tests name. When no such cut frees
+  enough lines, the change moves a branch only some runs reach into a sibling
+  file read on that condition, with a cap of its own in this table, or asks
+  for a raised cap as an open question: only the operator raises a cap. A PR
+  that leaves a file shorter lowers its cap to the new count.
 
 ## Conventions
 

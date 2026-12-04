@@ -7,3 +7,6 @@
 2026-12-03T17:56:16Z	#89	a grep from the issue runs as Claude Code's ugrep shell function and reports a false failure	one-off	agentictrain/fia-plugin#93
 2026-12-03T17:56:16Z	#89	the code reviewer ships a change whose definition-of-done command the coder skipped	one-off	agentictrain/factor-ia#437
 2026-12-03T17:56:16Z	#89	the coder's iteration summary appears twice in the PR body after a retried command	one-off	agentictrain/factor-ia#438
+2026-12-03T18:42:53Z	#91	the coder cut a guard sentence that a merged issue's acceptance test rests on to keep a skill file within its line cap	one-off	-
+2026-12-03T18:42:53Z	#91	an acceptance test observable only after a later build gets no Kind: check when the build has no plan	tracked	agentictrain/fia-plugin#92
+2026-12-03T18:51:28Z	#93	a coder follow-up whose Project: is a URL is dropped silently, though the PR lists it	tracked	agentictrain/factor-ia#423

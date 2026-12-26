@@ -6,7 +6,9 @@ Factory installed. It holds four skills:
 - `fia-todo` turns a short description into an issue the Factory planner can
   plan from, with its type and `size:*` label. When the project has a context
   lake, it reads it, follows its links, and asks, recommends and records
-  decisions against it.
+  decisions against it. Each round of its interview opens with a table of
+  the decisions settled so far, and it files the issue once you confirm the
+  final table with one "yes", without showing you the draft.
 - `fia-conductor` runs issues through the Factory: trigger, plan, approve,
   build, get CI green, merge, then the follow-ups (those with a `human:*`
   label are left for a human). A `kind:check` follow-up, or a `kind:check`

@@ -122,12 +122,11 @@ how, whether or not it is the recommended one:
 ➡️ (a), because it meets `requirements/greeting.md:3`.
 ```
 
-**Statements that only constrain the work** share one question per round, so
-that "yes" accepts them all and the user can name any to deviate from:
+**A statement that only constrains the work** gets a question of its own
+too, so that a "no" names the statement it rejects:
 
 ```
-❓ **Q4** - **Apply these lake requirements?**
-- L2 `requirements/release.md:3`: "<statement>"
+❓ **Q4** - **Apply L2?** `requirements/release.md:3`: "<statement>"
 
 ➡️ Yes.
 ```
@@ -159,10 +158,19 @@ answer, or on the doctrine's where the doctrine contradicts the lake. Record
 that as a plain decision, with the statement or the doctrine rule in
 `Source`. `Delegated` would let the planner choose again.
 
-The closing summary lists the deviations after the decisions, each with its
-statement. Say there that the planner raises a conflict between issue and
-lake as an open question even when the issue records it, recommending to
-follow the issue, and that the plan may wait for an approval because of it.
+The final table (`SKILL.md`, step 4, "Close the interview") is followed by
+this block, counted from `todo-lake.md`:
+
+```
+**Context lake:** <LAKE_REPO> at <short commit>, <n> statements met, <n> deviated from
+**⚠️ Deviations:** (or: none)
+- D2 deviates from `<file>:<line>`: the planner will raise it as an open question
+```
+
+With a deviation, the block adds that the planner raises a conflict between
+issue and lake as an open question even when the issue records it,
+recommending to follow the issue, and that the plan may wait for an approval
+because of it.
 
 ## Write it
 
@@ -178,7 +186,7 @@ Quote a lake statement only when the lake is at least as visible as the
 target (`public` > `internal` > `private`, from `LAKE_VISIBILITY` and
 `TARGET_VISIBILITY`). Otherwise, or when either is `unknown` and the lake is
 in another repository, paraphrase it and keep the citation, in the whole
-issue, and say so on the approval screen. The same holds for text from a
+issue, and say so in the block after the final table ("Ask from it"). The same holds for text from a
 linked repository or page.
 
 Under `## Decisions`, a decision that rests on a statement cites it in
@@ -200,24 +208,16 @@ doctrine.
 
 ## Check the draft
 
-Before the approval screen, take the statements of `todo-lake.md` one by one
+Before step 7, take the statements of `todo-lake.md` one by one
 and read the whole draft against each, every literal text included. Append
 the result to its line in `todo-lake.md`: the places that meet it and the
 `D<n>` that deviates from it. Each is met by a Decision, Goal, Non-goal or Acceptance test, or has its
 `Deviates from` line. A contradiction anywhere in the draft without that line
 goes back to the interview.
 
-The approval screen gets one more block, after the related issues:
-
-```
-**Context lake:** <LAKE_REPO> at <short commit>, <n> statements met, <n> deviated from
-**⚠️ Deviations:** (or: none)
-- D2 deviates from `<file>:<line>`: the planner will raise it as an open question
-```
-
 On a merge, check the target's old decisions, goals and tests the same way.
 One that contradicts the lake is a branch of the interview.
 
 Once filed, the verification script also checks that the fetched body holds
 the lake's commit, the citation of every statement in `todo-lake.md`, and
-every approved `Deviates from` line.
+every `Deviates from` line of the draft.

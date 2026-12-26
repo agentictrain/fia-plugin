@@ -61,7 +61,7 @@ per batch of its queue (`parallel:<n>`): the target's Ready issues on the
 board, or a milestone's open issues with `milestone:<title>`, and answers for the operator
 wherever `fia-outer-loop` or `fia-todo` would ask inside that run. A change
 to how those two ask (`AskUserQuestion`, the ➡️ recommendation, the
-approval of a draft) is a change to what `fia-consumer` answers.
+confirmation of the final table) is a change to what `fia-consumer` answers.
 
 **`fia-conductor` uses parts of `fia-outer-loop`.** `fia-outer-loop` is a
 plugin skill, `fia:fia-outer-loop`, and names no repository: it derives the
@@ -143,7 +143,7 @@ is an **edit**, never an addition on top:
   | `skills/fia-conductor/SKILL.md` | 942 |
   | `skills/fia-conductor/check.md` | 280 |
   | `skills/fia-conductor/self.md` | 135 |
-  | `skills/fia-todo/SKILL.md` | 678 |
+  | `skills/fia-todo/SKILL.md` | 675 |
   | `skills/fia-todo/context-lake.md` | 223 |
   | `skills/fia-consumer/SKILL.md` | 336 |
   | `skills/fia-outer-loop/SKILL.md` | 264 |

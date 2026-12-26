@@ -1,7 +1,7 @@
 ---
 name: fia-todo
 model: opus
-description: Turns a brief, informal description into a well-researched issue (Task, Bug, or Feature) with a `size:XS`–`size:XL` label, on the repository of the current directory, GitHub or GitLab. It researches the topic, reads the project's context lake when it has one, searches the repository for related issues (by theme, not just keywords) to link or merge, then interviews the user in rounds until every decision is settled (marking each answer that contradicts the context lake), and writes the agreements into the issue so the Factory planner can plan from it without guessing. Files it via `gh` on github.com and `glab` on any other host, read from the `origin` remote. Use whenever the user invokes `/fia-todo`, or asks in passing to "file a task", "open an issue for this", "add this to the backlog", "track this in GitHub" or GitLab, or otherwise wants something captured as an issue instead of fixed right now.
+description: Turns a brief, informal description into a well-researched issue (Task, Bug, or Feature) with a `size:XS`–`size:XL` label, on the repository of the current directory, GitHub or GitLab. It researches the topic, reads the project's context lake when it has one, searches the repository for related issues (by theme, not just keywords) to link or merge, then interviews the user in rounds, each opening with a table of the decisions settled so far, until every decision is settled (marking each answer that contradicts the context lake), and files the issue once the user confirms the final table with one "yes", writing the agreements into it so the Factory planner can plan from it without guessing. Files it via `gh` on github.com and `glab` on any other host, read from the `origin` remote. Use whenever the user invokes `/fia-todo`, or asks in passing to "file a task", "open an issue for this", "add this to the backlog", "track this in GitHub" or GitLab, or otherwise wants something captured as an issue instead of fixed right now.
 ---
 
 # fia-todo: file an issue for the Factory
@@ -211,8 +211,8 @@ decision is settled. Record it with its source (`see #12`) and don't
 re-open it in the interview unless the todo or the context lake contradicts
 it.
 
-If you find no related issues, say so in step 7 (one line). That is an
-answer, not a failure.
+If you find no related issues, the final table's row of linked issues says
+so (step 4, "Close the interview"). That is an answer, not a failure.
 
 ## Step 4: Interview the user until you share an understanding
 
@@ -290,7 +290,13 @@ plan stage only" reply is never ambiguous.
 Format a round like this:
 
 ```
-Round <n>. Settled last round: <one line per decision settled by the last round's answers, or "nothing yet">.
+Round <n>.
+
+| # | Decision | Source |
+|---|---|---|
+| D1 | <the decision, in one line> | user (Q2) |
+| D2 🆕 | <…> | #12 |
+| D3 ✏️ | <…> | `README.md` |
 
 ❓ **Q1** - **<question title>**: <question body, might be multiple paragraphs, including multiple choices and the finding that prompted it>
 
@@ -303,7 +309,16 @@ Round <n>. Settled last round: <one line per decision settled by the last round'
 ➡️ <your recommended answer>
 ```
 
+- The table holds every decision settled so far, the first round's too
+  (those the request and the findings settle), numbered as in the issue.
+  🆕 marks a row settled since the table before, ✏️ one changed since then.
+  The source is `user` with the question it answers, `#N` or a path. The
+  open questions go below the table.
 - Word each question so that "yes" accepts your recommended answer.
+- An answer that leaves a question of the round out accepts its
+  recommendation: record it as settled, with `user (Q<n>, recommended)` as
+  its source. A question whose recommendation is marked ⚠️ is asked again
+  in the next round instead.
 - Base each recommendation on the findings, and cite the one it rests on
   (`README.md` says…, `#12` decided…). A recommendation with no
   basis is a guess. Say so when it is one.
@@ -341,15 +356,19 @@ recommendation, and a "yes" costs them one word.
 ### Close the interview
 
 The interview is done when the frontier is empty: every branch visited,
-nothing left silently assumed. Then summarise the shared understanding in
-one message: the decisions as `D1`, `D2`… (the numbering the issue will
-use), plus the findings they rest on and, with a context lake, the
-deviations from it. On a merge, number the new decisions
-after the target's highest `D<n>` (from `D1` when it has none), and a
-decision that reverses one of the
-target's keeps its number. Ask the user to confirm it. Don't
-draft until they do. A correction re-opens that branch and whatever hangs
-off it.
+nothing left silently assumed. Then settle the type (step 5), the size
+(step 5b) and the title (step 6's rule), and show the **final table**: the
+round's table with every decision, then one row each for the title, the
+type (GitLab: the type label, or "no type label"), the size with its
+one-line reason, and the issues that will be linked, each with why (or
+"none, searched for <terms>"). With a context lake, the block of
+`context-lake.md` ("Ask from it") follows it. End the message with one
+**confirmation question**: a single question that "yes" or "no" answers,
+such as "Shall I create this issue in `<repo>`?". Only an explicit "yes"
+confirms it. On a merge, number the new decisions after the target's
+highest `D<n>` (from `D1` when it has none), a decision that reverses one
+of the target's keeps its number, and `merge.md` says what the table holds.
+After the "yes", go to step 6; after anything else, to step 8.
 
 ## Step 5: Infer the issue type
 
@@ -385,11 +404,6 @@ happened to use:
   discussion or design before it's actionable, or an umbrella issue that will
   end up containing several tasks.
 
-If the type is still unclear here, step 4 missed a branch. Ask it as a
-one-question round rather than picking one silently. That round re-opens the
-confirmed summary, so show the summary again and have the user re-confirm it
-before step 6.
-
 ## Step 5b: Size the issue
 
 Every issue gets exactly one size label: `size:XS`, `size:S`, `size:M`,
@@ -400,19 +414,19 @@ Size it with the instructions in `SIZING.md` at the target repository's root
 (in the checkout, or through "read a file of the default branch" when the
 target is another repository). When it has no `SIZING.md`, use
 [riu-sizing.md](riu-sizing.md), next to this file. Either way, propose the
-size with the one-line reason the method asks for. The user confirms or
-changes it on the step 7 screen.
+size with the one-line reason the method asks for, in the final table
+(step 4, "Close the interview").
 
 ## Step 6: Draft title and description
 
-Draft only from the confirmed decisions (step 4) and the findings (steps
+Draft only from the confirmed final table (step 4) and the findings (steps
 2–3). Every sentence should carry information the planner wouldn't
 otherwise have.
 
-- **Title**: short and specific, in the form `Area: what's wrong or what's
-  needed` (e.g. "fia plan start: -F json omits open_questions",
-  "CI: qa image not rebuilt on push"). Name the area and the gap. "Fix bug"
-  or "Follow up" says neither.
+- **Title** (written for the final table): short and specific, in the form
+  `Area: what's wrong or what's needed` (e.g. "fia plan start: -F json omits
+  open_questions", "CI: qa image not rebuilt on push"). Name the area and
+  the gap. "Fix bug" or "Follow up" says neither.
 - **Description**: markdown, with the sections below in this order, for
   every type. All are required except `## Context` and `## Tasks`, which
   appear when they apply:
@@ -459,7 +473,7 @@ otherwise have.
     `fia-conductor` must not run or track it.
   - **Decisions** (required): every decision settled in step 4, so the
     planner treats it as a requirement, not an assumption. Use one entry per
-    decision, numbered as in the confirmed summary, in this shape:
+    decision, numbered as in the confirmed final table, in this shape:
 
     ```markdown
     ### D1. <the question, in one line>
@@ -539,48 +553,31 @@ otherwise have.
     to add the flag, and never change the `## Original request` quote.
 
   With a context lake, also run its check (`context-lake.md`, "Check the
-  draft"). Check all of it before presenting.
+  draft"). Check all of it before step 7.
 
-## Step 7: Present for approval
+## Step 7: Hold the draft against the table
 
-Show the user exactly what you're about to file, in this shape, then stop
-and wait:
+The draft stays in `$SCRATCH`: the user confirmed the final table, so show
+them neither the draft nor its path. On a merge, the draft is the merge
+target's full new title and description, as `merge.md` (step 9) says.
 
-```
-**Type:** <Task|Bug|Feature> (GitLab: the type label, or "no type label")
-**Size:** <size:XS|size:S|size:M|size:L|size:XL> — <one-line reason from step 5b>
-**Title:** <title>
+Each `### D<n>` of the draft states the decision of its row, and every
+choice of the draft (a name, a value, a scope, a test's outcome) is a row of
+the table. A choice that no row settles is not filed: ask it as a question
+of a new round (step 4), then show the final table again. With every choice
+in the table, file it with no further question: step 9 on a merge, step 10
+otherwise.
 
-<description>
+## Step 8: Revise after a "no"
 
-**Related (will be linked):**
-- #<n> <title> (<open|closed>) — <one line: why it's related>
-- (or: none found — searched for <terms>)
-
-<with a context lake, the block from context-lake.md, "Check the draft">
-
-Approve, or tell me what to change.
-```
-
-If the user chose to merge in step 4, draft the merge target's **full new
-title and description** (step 9) and present them the same way, with a
-short "what changed from the current #<n>" list. Merging means rewriting
-that issue's description, not adding a comment.
-
-The size is part of what the user approves. A change to the size alone is a
-wording-only change (step 8) and needs no re-confirmation of the summary.
-
-## Step 8: Revise if asked
-
-If the user asks for changes, make them. A change that alters a decision
-("no, this is about the coder, not the reviewer") re-opens that branch of the tree
-and everything downstream of it. Go back to step 4 for those branches only,
-and to step 2 for any facts the new answer needs, rather than patching the
-wording. The same applies to the related set: if the user adds or removes a
-link, or rejects the merge suggestion, adjust it. If the scope changed,
-re-run step 3. When a decision changed, re-confirm the summary (step 4,
-"Close the interview") before redrafting. A wording-only change needs no
-re-confirmation. Then redraft per step 6 and present again per step 7.
+A "no" with nothing else gets one question: what should change. A change
+that alters a decision ("no, this is about the coder, not the reviewer")
+re-opens that branch of the tree and everything downstream of it. Go back
+to step 4 for those branches only, and to step 2 for any facts the new
+answer needs. The same applies to the related set: if the user adds or
+removes a link, or rejects the merge suggestion, adjust it. If the scope
+changed, re-run step 3. Then show the final table again, marked against the
+table before.
 
 ## Step 9: Merge (only if the user chose to merge)
 
@@ -597,16 +594,16 @@ that multi-paragraph markdown with backticks, `$` and quotes doesn't fight
 bash quoting:
 
 ```bash
-DESC_FILE="$SCRATCH/todo-description.md"   # write the approved description here first
+DESC_FILE="$SCRATCH/todo-description.md"   # write the description of step 6 here first
 REQ="$SCRATCH/todo-create-req.json"
 # GitHub (leave type out when step 5 found no issue types)
-jq -n --arg title "<approved title>" --arg type "<Task|Bug|Feature>" \
-  --arg size "<approved size:X>" \
+jq -n --arg title "<confirmed title>" --arg type "<Task|Bug|Feature>" \
+  --arg size "<confirmed size:X>" \
   --rawfile body "$DESC_FILE" \
   '{title: $title, type: $type, body: $body, labels: [$size]}' > "$REQ"
 # GitLab
-jq -n --arg title "<approved title>" --arg tl "<type label or empty>" \
-  --arg size "<approved size:X>" \
+jq -n --arg title "<confirmed title>" --arg tl "<type label or empty>" \
+  --arg size "<confirmed size:X>" \
   --rawfile body "$DESC_FILE" \
   '{title: $title, description: $body,
     labels: ([$size] + (if $tl == "" then [] else [$tl] end) | join(","))}' > "$REQ"
@@ -629,7 +626,7 @@ Never fall back silently.
 
 ## Step 11: Link related issues
 
-Link each approved related issue by naming it in the new issue's body, in
+Link each issue of the final table's linked row by naming it in the body, in
 the `## Context` section (`Related: #12, #19` or `blocked by #19`). Both
 forges cross-reference every `#N` mention, so the link shows on both issues. Don't also post "related to
 #N" comments on the other issues.
@@ -647,11 +644,11 @@ undo the created issue.
 
 The creation call succeeding doesn't prove the content. Fetch the issue back
 into its own file with "read an issue back", to
-`$SCRATCH/todo-verify-resp.json`, and diff it against what was approved.
+`$SCRATCH/todo-verify-resp.json`, and diff it against what was sent.
 
 Compare the title, the body, the type (`type.name` on GitHub, the type label
-on GitLab) and the `size:*` labels from that file against what the user
-approved. A small script (e.g. `python3 -c '...'` reading both files)
+on GitLab) and the `size:*` labels from that file against the request and
+the confirmed final table. A small script (e.g. `python3 -c '...'` reading both files)
 is more reliable here than eyeballing it. They must match exactly, though a
 trailing newline difference in `body` alone is fine. If anything doesn't
 match, say so and fix it. Report success only on a match.
@@ -662,10 +659,10 @@ The same script also checks:
   (`## Original request`, `## Business benefit`, `## Goals`, `## Non-goals`, `## Decisions`,
   `## Definition of done`, `## Acceptance tests`), each followed by content. `## Original request` is the first heading,
   and its lines all start with `>`; the user's prompt appears in it verbatim.
-- Every decision in the confirmed summary from step 4 appears as a
+- Every decision in the confirmed final table from step 4 appears as a
   `### D<n>` under `## Decisions`.
-- Every approved related `#N` appears in the body.
-- `labels` holds exactly one `size:*` label, the approved one. On a merge,
+- Every linked `#N` of the confirmed final table appears in the body.
+- `labels` holds exactly one `size:*` label, the confirmed one. On a merge,
   every non-size label the target had before the update is still there,
   apart from a type label the new type replaced.
 - With a context lake, what `context-lake.md` ("Check the draft") lists.

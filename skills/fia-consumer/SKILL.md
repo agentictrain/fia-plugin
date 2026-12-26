@@ -297,8 +297,8 @@ answer, you give the answer yourself and carry on in the same turn.
   recommendation takes the answer you would recommend from the findings.
   This replaces `fia-outer-loop`'s rule that its own research must not
   answer `fia-todo`: the recommendations come from `fia-todo`'s research.
-- **`fia-todo`, closing the interview and the draft**: confirm the summary of
-  decisions, and approve the draft as presented (step 7).
+- **`fia-todo`, the final table**: answer "yes" to its confirmation
+  question (step 4, "Close the interview").
 
 Log each answer you give as a `default` row in the worklog, as
 `fia-conductor` does for its own defaults (`fia-todo <repo>: Q3 took the

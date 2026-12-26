@@ -1,0 +1,55 @@
+id: skills
+purpose: >
+  Create a skill or change the text of one: a SKILL.md under skills/, a Markdown file
+  beside it, or the `description` that decides when the skill triggers. An issue about
+  how fia-todo, fia-conductor, fia-consumer or fia-outer-loop behaves is one of these,
+  also when it changes scripts, manifests or docs too, unless it changes only a script.
+
+agents:
+  planner:
+    prompt: builtin:planner
+    provider: claude
+    model: opus
+  plan-reviewer:
+    prompt: builtin:plan-reviewer
+    provider: claude
+    model: opus
+  coder:
+    prompt: coder.md
+    provider: claude
+    model: opus
+  reviewer:
+    prompt: reviewer.md
+    provider: claude
+    model: opus
+
+stages:
+  plan:
+    type: plan
+    workers:
+      - planner
+    reviewers:
+      - plan-reviewer
+    max_rounds: 3
+    approval: always
+    next:
+      approved: code
+  code:
+    type: code
+    workers:
+      - coder
+    reviewers:
+      - reviewer
+    max_rounds: 5
+
+# size:L, size:XL and an issue with no size label get a plan.
+sizes:
+  XS:
+    skip:
+      - plan
+  S:
+    skip:
+      - plan
+  M:
+    skip:
+      - plan

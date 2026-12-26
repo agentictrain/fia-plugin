@@ -8,7 +8,7 @@
 # the job env: the action maps every input to its FIA_* variable, empty when the
 # input is omitted, and that overrides a FIA_* variable set on the job. Other options
 # come from .fia.yaml on the default branch, or from the action's inputs: every
-# option is an input of the Handle the event step (with: max_iterations: 3), named
+# option is an input of the Handle the event step (with: followup_max_items: 3), named
 # like its FIA_* variable in lower case without the prefix. See action.yml.
 # The gate and the concurrency group sit on the job, not on the workflow: a
 # workflow-level group would cancel the running job for any event, even one the

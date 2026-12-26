@@ -105,11 +105,29 @@ Factory's source. In the other direction, `fia install` writes
 `.claude/settings.json`, so renaming the plugin, marketplace or repository
 breaks installed projects.
 
+## The Factory's flows
+
+The Factory builds this repository's issues with one of two flows, each in
+`.fia/flows/<id>/fia-flow.yaml`:
+
+- `skills`, for an issue that creates a skill or changes the text of one, also
+  when it changes other files too.
+- `default`, for the rest: scripts, configuration, manifests and repository docs.
+
+A line `flow:<id>` alone on its line chooses the flow. Write it in the issue, or
+in a comment of a user with write access, before you add `factory:start`.
+Without one, a router agent chooses by the flows' `purpose` when the label is
+added. `fia` reads both flows on every run, so an error in one
+stops the other too: run `fia config show` after a change to `.fia/` or
+`.fia.yaml`.
+
 ## Changing a skill
 
 An agent reads every line of a `SKILL.md` on every run, so a change to one
 is an **edit**, never an addition on top:
 
+- First read `.fia/flows/skills/writing-for-agents.md`, the guide to writing
+  text that agents execute. Each line you add or rewrite passes its tests.
 - Change the sentence that already states the behaviour. Write a new one
   only when none states it, and put it beside the rule it belongs to.
 - A new case goes into the rule it is a case of, reworded to cover it. One
@@ -122,7 +140,7 @@ is an **edit**, never an addition on top:
 
   | File | Cap (lines) |
   |---|---|
-  | `skills/fia-conductor/SKILL.md` | 943 |
+  | `skills/fia-conductor/SKILL.md` | 942 |
   | `skills/fia-conductor/check.md` | 280 |
   | `skills/fia-conductor/self.md` | 135 |
   | `skills/fia-todo/SKILL.md` | 678 |
@@ -172,8 +190,7 @@ gets it under the old number. So the bump goes in the same PR as the change.
    The Factory's job has no Claude login (`claude -p` prints `Not logged in`),
    so this try-out runs on a person's host: a plan writes it as a
    `Kind: check` follow-up of the PR, one per acceptance test it runs, never
-   as a step of the job. When the issue gets no plan (its size is not in
-   `.fia.yaml`'s `stage_planning_enabled`, `L,XL` today), the coder lists the
+   as a step of the job. When the issue gets no plan, the coder lists the
    try-out in the PR body's `#### Follow-ups` as a `Kind: check` follow-up, one
    per acceptance test the build does not run, never as a step of the job. The
    test project such a check acts on is

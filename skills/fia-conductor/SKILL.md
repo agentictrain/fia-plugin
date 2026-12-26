@@ -427,8 +427,7 @@ Read the outcome from the issue:
   answer matches what the plan already does, approve anyway (step 3).
   Otherwise post the same replan comment, with one line per reviewer point
   too, and watch the run as in this step.
-- No awaiting-input label, and a build already started (the repository's
-  `plan_approval_required` is not `always`): skip step 3.
+- No awaiting-input label, and a build already started: skip step 3.
 - `factory:error`, or a failed run: go to "When the Factory fails".
 
 ### 3. Approve

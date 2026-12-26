@@ -72,3 +72,12 @@ To install it by hand:
 ```
 /plugin install fia --marketplace agentictrain/fia-plugin
 ```
+
+Auto-update is off by default for this marketplace, so a project keeps its
+installed version until somebody updates it. To update, run these from the
+root of the project, then restart Claude Code:
+
+```sh
+claude plugin marketplace update fia-plugin
+claude plugin update fia@fia-plugin --scope project
+```

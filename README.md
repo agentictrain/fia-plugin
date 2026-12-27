@@ -34,7 +34,9 @@ Factory installed. It holds four skills:
   session (or of the latest Factory transcripts), logs each in the project's
   friction log (`.audit/friction.tsv`), researches those that blocked an
   issue or recurred until it knows whether the fix belongs to the Factory, this plugin, the project
-  or the environment, asks which to fix, and files each through `fia-todo`.
+  or the environment, proposes a fix in code whenever one is feasible, warns
+  you with the reason when only prose (a skill, a doc, an instruction) can
+  fix a finding, asks which to fix, and files each through `fia-todo`.
   It works on the Factory's own repository and on any project the Factory is
   installed on, deriving the Factory's and the plugin's repositories rather
   than naming them. `/fia-outer-loop <findings file>` starts from findings
@@ -43,13 +45,16 @@ Factory installed. It holds four skills:
   its issues in the `Ready` column of its GitHub Project, leaving the cards
   of other repositories on the board alone, or with `milestone:<title>`
   every open issue of that GitHub or GitLab milestone, until the milestone
-  is implemented (a finding that blocks one of its issues joins the
-  milestone, an issue still open after its first try gets a second, and the
-  milestone is left for you to close). With `parallel:<n>` it
+  is implemented (a filed finding that blocks one of its issues joins the
+  milestone, a prose-only one is not filed and is left for you, an issue
+  still open after its first try gets a second, and the milestone is left
+  for you to close). With `parallel:<n>` it
   takes the top `n` as a
   batch and runs the batch through one `fia-conductor` run, `n` issues at
   once; without it, one issue per run. It answers the run's questions for
-  you (every finding filed, every `fia-todo` recommendation taken), stops
+  you (every finding filed but a prose-only fix, which it leaves in
+  `.audit/prose-findings-<date>.md` for `/fia-outer-loop <that file>`, every
+  `fia-todo` recommendation taken), stops
   on the Factory's own repository when a merge's `:qa` image could not be
   verified, and reports each issue with its batch, outcome and the issues
   filed for its findings. On the board, the issues the run itself files wait

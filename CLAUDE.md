@@ -15,6 +15,7 @@ There is no build, CI or test suite.
 claude plugin validate .                              # must print "Validation passed with warnings"
 shellcheck skills/fia-todo/context-lake.sh            # the SC1091, SC2153, SC2015 and SC2034 reports are known
 shellcheck scripts/forge-env.sh                       # must report nothing
+shellcheck skills/fia-outer-loop/check-findings.sh    # must report nothing
 claude --plugin-dir <path to this clone>              # run from a clone of a target project: tries the working tree
 grep -rn 'agentictrain/factor-ia' skills              # must find nothing
 wc -l skills/*/*.md                                   # each at or below its cap in "Changing a skill"
@@ -59,8 +60,10 @@ rewrites it, and puts it back after.
 **`fia-consumer` drives the other skills.** It invokes `fia-conductor` once
 per batch of its queue (`parallel:<n>`): the target's Ready issues on the
 board, or a milestone's open issues with `milestone:<title>`, and answers for the operator
-wherever `fia-outer-loop` or `fia-todo` would ask inside that run. A change
-to how those two ask (`AskUserQuestion`, the ➡️ recommendation, the
+wherever `fia-outer-loop` or `fia-todo` would ask inside that run, but
+approves no prose-only fix: it appends each to
+`.audit/prose-findings-<date>.md` in the checkout. A change to how those two
+ask (`AskUserQuestion`, the ➡️ recommendation, the
 confirmation of the final table) is a change to what `fia-consumer` answers.
 
 **`fia-conductor` uses parts of `fia-outer-loop`.** `fia-outer-loop` is a
@@ -72,17 +75,21 @@ clone. Each issue agent follows its "Collect and research" section (step
 `## Improvements`; the dispatcher merges them into a findings file and
 invokes its findings-file entry point (`/fia-outer-loop <findings file>`,
 Step 3 on). Rename those sections, the return shape or the entry point in
-both skills.
+both skills. `fia-outer-loop`'s `check-findings.sh` reads the return shape
+at the end of Step 2 and at the start of Step 3: rename a field of it in
+the script too.
 
 **The friction log is tracked.** `fia-outer-loop` appends every finding to
 `.audit/friction.tsv` and takes further only those that blocked an issue or
 recurred. The run leaves the new rows uncommitted in the checkout; the
-worklogs beside it (`factory-ops-<date>.tsv`) stay untracked.
+worklogs beside it (`factory-ops-<date>.tsv`) and the prose-only findings
+that `fia-consumer` leaves (`prose-findings-<date>.md`) stay untracked.
 
 **A branch only some runs reach lives in a sibling file**, read on its
 condition: `fia-conductor`'s `check.md` (a `kind:check` item, step 7b) and
 `self.md` (the Factory's own repository: the `:qa` gate, step 6b, the fix
-of a Factory fault), `fia-consumer`'s `behind.md` (step 1b), and
+of a Factory fault), `fia-consumer`'s `behind.md` (step 1b), `fia-outer-loop`'s
+`transcripts.md` (Step 1, a fresh session), and
 `fia-todo`'s `merge.md` (step 9), `context-lake.md` (only when
 `context-lake.sh find` reports a lake) and `riu-sizing.md` (only when the
 target has no `SIZING.md` at its root). These files name `SKILL.md`'s
@@ -145,8 +152,9 @@ is an **edit**, never an addition on top:
   | `skills/fia-conductor/self.md` | 135 |
   | `skills/fia-todo/SKILL.md` | 675 |
   | `skills/fia-todo/context-lake.md` | 223 |
-  | `skills/fia-consumer/SKILL.md` | 336 |
-  | `skills/fia-outer-loop/SKILL.md` | 264 |
+  | `skills/fia-consumer/SKILL.md` | 345 |
+  | `skills/fia-outer-loop/SKILL.md` | 285 |
+  | `skills/fia-outer-loop/transcripts.md` | 11 |
 
   A change that would pass a cap first cuts elsewhere in the same file. That
   cut removes only a sentence that restates another or that an agent follows

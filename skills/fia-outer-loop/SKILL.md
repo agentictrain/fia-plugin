@@ -156,9 +156,9 @@ committing the log is the operator's.
 
 ### Step 2: Research each finding
 
-Give each finding its own investigation. Run them in parallel sub-agents
-when there are more than two, and give each one the finding and the owner
-table above. For each one:
+Give each finding its own investigation, in parallel sub-agents when there
+are more than two, unless you are an issue agent of `fia-conductor`. Give
+each one the finding and the owner table above. For each one:
 
 1. State the hypotheses: one per place the root cause could be (Factory
    code, prompt, doc, plugin skill, tenant config, environment). Name what

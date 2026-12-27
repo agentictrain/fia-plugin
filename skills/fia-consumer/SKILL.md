@@ -1,6 +1,6 @@
 ---
 name: fia-consumer
-description: Works a queue of the target repository's own issues to the end, unattended. The queue is either its issues in the `Ready` column of the GitHub Project named by its `github_project` setting (other repositories' cards stay where they are), or with `milestone:<title>` every open issue of that GitHub or GitLab milestone, until the milestone is implemented. It takes the top issues of the queue in batches of `parallel:<n>` (default one) and runs each batch through one `/fia-conductor` run, which files the batch's findings through `/fia-outer-loop`. It answers for the operator, approving every finding but a prose-only fix, which it leaves in a file for the operator to decide on, and taking every recommendation of the `/fia-todo` interviews, and goes back for the next batch until the queue is empty; on the board, the issues the run itself files wait in `Ready` for the next run. Takes an optional `milestone:<title>` and `parallel:<n>`. Use when the operator invokes `/fia-consumer`, or asks to "work the board", "drain the Ready issues" or "implement the milestone".
+description: Works a queue of the target repository's own issues to the end, unattended. The queue is either its issues in the `Ready` column of the GitHub Project named by its `github_project` setting (other repositories' cards stay where they are), or with `milestone:<title>` every open issue of that GitHub or GitLab milestone, until the milestone is implemented. It takes the top issues of the queue in batches of `parallel:<n>` (default one) and runs each batch through one `/fia-conductor` run, which files the batch's findings through `/fia-outer-loop`. It answers for the operator, approving every finding but a prose fix, which it leaves in a file for the operator to decide on, and taking every recommendation of the `/fia-todo` interviews, and goes back for the next batch until the queue is empty; on the board, the issues the run itself files wait in `Ready` for the next run. Takes an optional `milestone:<title>` and `parallel:<n>`. Use when the operator invokes `/fia-consumer`, or asks to "work the board", "drain the Ready issues" or "implement the milestone".
 argument-hint: "[milestone:<title>] [parallel:<n>]"
 ---
 
@@ -258,9 +258,9 @@ log a `milestone` row `#F: added to milestone` whose `why` names the
 milestone issue it blocks. The next read of the queue takes it as a new
 issue, and new issues go before retries (step 1), so the blocker is worked
 before the issue it blocked gets its second try. A blocker filed outside
-the target (on the Factory's or the plugin's repository), or a prose fix left
-unfiled, cannot join the milestone: log it (`<title>: prose, not filed` for a
-prose fix), and list it in the final report against the issue it blocks.
+the target, or a prose fix (unfiled, or commented on its existing issue),
+cannot join the milestone: log it (`<title>: prose, not added` for a prose
+fix), and list it in the final report against the issue it blocks.
 
 ### 3. A stuck `:qa` gate stops the run
 
@@ -329,8 +329,8 @@ Claude Code. With no rows, no such line.
 With a milestone, read its open issues once more. When none is left, say
 the milestone is implemented, with its URL; closing it is the operator's.
 Otherwise say it is not, and list each open issue with the outcome of its
-last try and its blockers filed outside the target or left unfiled as
-prose. List the blockers added to the milestone, each with the issue it blocked.
+last try and its blockers filed outside the target or kept out as prose
+fixes. List the blockers added to the milestone, each with the issue it blocked.
 
 With the board, list the Ready cards left alone (other repositories, pull
 requests, draft issues) and the issues this run filed and left for the next

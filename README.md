@@ -46,13 +46,13 @@ Factory installed. It holds four skills:
   of other repositories on the board alone, or with `milestone:<title>`
   every open issue of that GitHub or GitLab milestone, until the milestone
   is implemented (a filed finding that blocks one of its issues joins the
-  milestone, a prose-only one is not filed and is left for you, an issue
+  milestone, a prose fix does not join and is left for you, an issue
   still open after its first try gets a second, and the milestone is left
   for you to close). With `parallel:<n>` it
   takes the top `n` as a
   batch and runs the batch through one `fia-conductor` run, `n` issues at
   once; without it, one issue per run. It answers the run's questions for
-  you (every finding filed but a prose-only fix, which it leaves in
+  you (every finding filed but a prose fix, which it leaves in
   `.audit/prose-findings-<date>.md` for `/fia-outer-loop <that file>`, every
   `fia-todo` recommendation taken), stops
   on the Factory's own repository when a merge's `:qa` image could not be

@@ -609,10 +609,8 @@ jq -n --arg title "<confirmed title>" --arg tl "<type label or empty>" \
     labels: ([$size] + (if $tl == "" then [] else [$tl] end) | join(","))}' > "$REQ"
 ```
 
-Send it with "create an issue", redirected to
-`$SCRATCH/todo-create-resp.json`.
-
-Redirect the response straight to a file. Don't capture it into a shell
+Send it with "create an issue", redirected straight to
+`$SCRATCH/todo-create-resp.json`. Don't capture the response into a shell
 variable and `echo` it back out for parsing, because round-tripping
 multi-line JSON through a variable can corrupt control characters and make
 it unparseable. The response JSON includes the issue's number (`number` on
@@ -620,9 +618,9 @@ GitHub, `iid` on GitLab), its numeric `id`, its URL, title, body and labels,
 and on GitHub its `type`. Read them from that file. You need the number for
 linking and verification next.
 
-If the API rejects the `type` or `labels` field, report the error, create
-the issue without that field, and tell the user it must be set by hand.
-Never fall back silently.
+If the API rejects the `type` or `labels` field, create the issue without it.
+GitHub drops both with no error when the login may not set them. Either way,
+report the field that is missing, which somebody with access sets by hand.
 
 ## Step 11: Link related issues
 
@@ -650,8 +648,9 @@ Compare the title, the body, the type (`type.name` on GitHub, the type label
 on GitLab) and the `size:*` labels from that file against the request and
 the confirmed final table. A small script (e.g. `python3 -c '...'` reading both files)
 is more reliable here than eyeballing it. They must match exactly, though a
-trailing newline difference in `body` alone is fine. If anything doesn't
-match, say so and fix it. Report success only on a match.
+trailing newline difference in `body` alone is fine, and so is a type or a
+label the login may not set (step 10). If anything else doesn't match, say so
+and fix it. Report success only on a match.
 
 The same script also checks:
 
@@ -662,9 +661,9 @@ The same script also checks:
 - Every decision in the confirmed final table from step 4 appears as a
   `### D<n>` under `## Decisions`.
 - Every linked `#N` of the confirmed final table appears in the body.
-- `labels` holds exactly one `size:*` label, the confirmed one. On a merge,
-  every non-size label the target had before the update is still there,
-  apart from a type label the new type replaced.
+- `labels` holds exactly one `size:*` label, the confirmed one (none when the
+  login may not set it). On a merge, every non-size label the target had before
+  the update is still there, apart from a type label the new type replaced.
 - With a context lake, what `context-lake.md` ("Check the draft") lists.
 
 For an umbrella, confirm it with "check that `<n>` is under `<u>`".

@@ -74,8 +74,8 @@ jq -n --arg title "<confirmed title>" --arg tl "<type label or empty>" \
 Send it with "update an issue", redirected to
 `$SCRATCH/todo-create-resp.json`. `labels` in the update replaces the whole
 list, which is why the request carries the target's other labels. On GitHub
-with no issue types (step 5), leave `type` out. If the API rejects the
-`type` or `labels` field, report the error, repeat the update without that
-field, and tell the user it must be set by hand. Then link the issues
+with no issue types (step 5), leave `type` out. A `type` or `labels` field that
+the API rejects or drops is handled as in step 10. When the login may not edit
+the issue, file a new one that links it instead (step 10). Then link the issues
 of the linked row (step 11) and verify the issue (step 12) exactly as for a new
-issue. Skip step 10.
+issue. Otherwise skip step 10.

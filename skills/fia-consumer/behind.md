@@ -1,8 +1,8 @@
 # fia-consumer: is the plugin's own text behind origin? (step 1b)
 
 Only when the plugin runs from a clone of the target inside `$CHECKOUT`:
-its base directory (the one Claude Code gives this skill,
-`<clone>/skills/fia-consumer`) is under `$CHECKOUT`, and that clone's
+its base directory (the one Claude Code gives this skill, `skills/fia-consumer`
+in the plugin's folder of that clone) is under `$CHECKOUT`, and that clone's
 `origin` is the target. Merging the queue's issues then changes the skills,
 while Claude Code keeps following the checkout's text, which "Local trees"
 of `fia-conductor` forbids the run to pull. On any other target, or from a
@@ -28,11 +28,12 @@ if [ -n "$T" ] && [ "$H" = "$HOST" ] \
   for d in "$D" origin/main origin/master; do
     [ -n "$d" ] && git -C "$CHECKOUT" rev-parse -q --verify "$d^{commit}" >/dev/null && { D=$d; break; }
   done
-  a=$(git -C "$CHECKOUT" rev-parse HEAD:skills 2>/dev/null)
-  b=$(git -C "$CHECKOUT" rev-parse "$D:skills" 2>/dev/null)
+  F=$(git -C "$B" rev-parse --show-prefix); F=${F%skills/fia-consumer/}
+  a=$(git -C "$CHECKOUT" rev-parse "HEAD:${F}skills" 2>/dev/null)
+  b=$(git -C "$CHECKOUT" rev-parse "$D:${F}skills" 2>/dev/null)
   if [ -n "$a" ] && [ -n "$b" ] && [ "$a" != "$b" ]; then
-    v1=$(git -C "$CHECKOUT" show HEAD:.claude-plugin/plugin.json | jq -r .version)
-    v2=$(git -C "$CHECKOUT" show "$D:.claude-plugin/plugin.json" | jq -r .version)
+    v1=$(git -C "$CHECKOUT" show "HEAD:${F}.claude-plugin/plugin.json" | jq -r .version)
+    v2=$(git -C "$CHECKOUT" show "$D:${F}.claude-plugin/plugin.json" | jq -r .version)
     sha=$(git -C "$CHECKOUT" rev-parse --short HEAD)
     wl "$QUEUE" "skills behind origin: checkout $v1 at $sha, origin $v2" "<why>" "<the batch's issues>" "<the board's or milestone's URL>"
     printf '%s\t%s\t%s\t%s\n' "<batch number>" "$v1" "$sha" "$v2" >> "$SCRATCH/consumer-behind.txt"

@@ -53,34 +53,30 @@ It writes `forge.env`. If it says `not authenticated`, stop with that message
 and leave `gh auth login` or `glab auth login --hostname <host>` to the
 operator.
 
-Then derive the two repositories a fix can go to besides the target. Name
-them in the owner table as derived, never from memory:
+Then derive **the Factory's repository**: `FACTORY_HOST` and `FACTORY_REPO`
+from `forge.env` when they are there. Otherwise derive them as the section
+"The Factory's repository" of `fia-conductor` says
+(`<this skill's base directory>/../fia-conductor/SKILL.md`), and append
+them to `forge.env`. When they cannot be derived, say so and go on without
+them.
 
-- **The Factory's repository**: `FACTORY_HOST` and `FACTORY_REPO` from
-  `forge.env` when they are there. Otherwise derive them as the section
-  "The Factory's repository" of `fia-conductor` says
-  (`<this skill's base directory>/../fia-conductor/SKILL.md`), and append
-  them to `forge.env`. When they cannot be derived, the Factory's
-  repository is unknown: say so in the owner table, and a Factory finding
-  names no repository until the operator gives one in Step 3.
-- **The plugin's repository**, the one that holds this skill: when this
-  skill's base directory is inside a git clone
-  (`git -C <base directory> rev-parse --show-toplevel` succeeds), the plugin
-  runs from `--plugin-dir`, and its repository is the `origin` remote of that
-  clone, which this prints as `<host> <repo>`:
-  `bash "<base directory>/../../scripts/forge-env.sh" --repo "$(git -C "<base directory>" remote get-url origin)"`.
-  Otherwise it is the marketplace entry of `fia-plugin` in the project's
-  settings:
+### Where Factory and plugin findings are filed
 
-  ```sh
-  jq -r '.extraKnownMarketplaces["fia-plugin"].source | .repo // .url // empty' \
-    "$(git rev-parse --show-toplevel)/.claude/settings.json" 2>/dev/null
-  ```
+One repository takes them all, settled once per run, before Step 2 searches
+for existing issues:
 
-  A `repo` is `<owner>/<repo>` on github.com; a `url` goes through
-  `forge-env.sh --repo` the same way, never printed whole. When neither gives a
-  repository, the plugin's repository is unknown: say so in the owner
-  table, as for the Factory's.
+```sh
+SCRATCH=<that path> bash "<this skill's base directory>/../../scripts/findings-repo.sh"
+```
+
+It prints `FINDINGS_HOST`, `FINDINGS_REPO` and `FINDINGS_NOTE`, and keeps them
+in `forge.env`: the Factory's repository when the operator's login can read it,
+otherwise `agentictrain/fia-issues` while that one is private. With an empty
+`FINDINGS_REPO`, search for no existing issue of these findings (`gh -R ""` is
+the current repository) and file none: Step 5 lists each one in full, with `FINDINGS_NOTE` as the reason. When the script exits 1, a forge did not
+answer: report its message, and before Step 3 run it again, then the search
+for existing issues that waited for it. If it still fails, these findings are
+not filed either, and that message is the reason.
 
 ### Forge operations
 
@@ -102,8 +98,8 @@ a plain shell `|`.
 
 | Owner | Repo | Holds |
 |---|---|---|
-| Factory | the Factory's repository, as derived (the target itself when it is the Factory's) | `fia` code, stage prompts, the action, CI templates, its docs, its project skills |
-| fia plugin | the plugin's repository, as derived | the `fia:*` skills (`fia-conductor`, `fia-todo`, `fia-consumer`, `fia-outer-loop`) |
+| Factory | `FINDINGS_REPO` on `FINDINGS_HOST` | `fia` code, stage prompts, the action, CI templates, its docs, its project skills |
+| fia plugin | the same as the Factory's | the `fia:*` skills (`fia-conductor`, `fia-todo`, `fia-consumer`, `fia-outer-loop`) |
 | Tenant | the target, when it is not the Factory's repository, or another project the Factory is installed on | its own code, CI, `.fia.yaml`, context lake, issues |
 | Environment | none | runners, tokens, roles, network, forge settings, the host |
 
@@ -163,20 +159,22 @@ each one the finding and the owner table above. For each one:
 1. State the hypotheses: one per place the root cause could be (Factory
    code, prompt, doc, plugin skill, tenant config, environment). Name what
    would confirm or refute each one.
-2. Test them. Read the code and docs at the owner's current default branch,
-   reproduce when that is cheap, check `git log` for a recent change, and
-   search the owner's open issues for one that already tracks it ("search
-   open issues"). To reproduce `fia` behaviour, use the `verify-fia` skill
-   when it is among this session's skills (on a checkout of the Factory's
-   repository); otherwise use `gh` or `glab` for run logs and stored state
-   when that is cheap, or leave the finding `plausible`. Facts come from
-   commands and files, not from memory.
+2. Test them. Read the code and docs at the owner's current default branch (the
+   Factory's repository for a Factory or plugin finding; when this login cannot
+   read it, the plugin's text is still in this skill's folder and its
+   siblings), reproduce when that is cheap, check `git log` for a recent
+   change, and search the owner's open issues for one that already tracks it
+   ("search open issues"). To reproduce `fia` behaviour, use the `verify-fia`
+   skill when it is among this session's skills (on a checkout of the Factory's
+   repository); otherwise use `gh` or `glab` for run logs and stored state when
+   that is cheap, or leave the finding `plausible`. Facts come from commands
+   and files, not from memory.
 3. Conclude with the owner whose change removes the cause, not the
    symptom. If the Factory could have caught or explained a tenant or
    environment problem (a clear error or a check, before a doc line), that
    is a separate Factory finding.
 4. Propose a fix in code ("The fix kind"), looked for in every owner of
-   the table that has a repository, not only the root cause's: the owner is
+   the table but the environment, not only the root cause's: the owner is
    then the one where that code would live. Propose prose only when no code
    fix is feasible, for a reason of "The fix kind". Among the feasible fixes
    of that kind, take the smallest that removes the cause: the files and
@@ -239,16 +237,17 @@ lines, and for a prose fix its reason and the code fix considered with why
 it fails, then the number of findings that ended at the gate, with the
 friction log's path.
 
-Then ask with `AskUserQuestion` (`multiSelect: true`), with up to four
-findings per question and four questions per call, in as many calls as it
-takes. Each option's description names the owner and the fix, and for a
-prose fix starts with ⚠️ and its reason in a few words. An `unresolved`
-finding offers a follow-up investigation instead. An environment finding
-has no repo to file on: offer the operator action that fixes it, and, if it
-should be documented, an entry in the project's troubleshooting
-documentation (Step 1), or in its `README` when it has none. A finding with
-an existing issue offers to add the new evidence there as a comment. None
-selected: stop.
+Then ask with `AskUserQuestion` (`multiSelect: true`), with up to four findings
+per question and four questions per call, in as many calls as it takes, about
+every finding but the ones that cannot be filed ("Where Factory and plugin
+findings are filed"). Each option's description names the owner, the repository
+the issue goes to and the fix, and for a prose fix starts with ⚠️ and its
+reason in a few words. An `unresolved` finding offers a follow-up investigation
+instead. An environment finding has no repo to file on: offer the operator
+action that fixes it, and, if it should be documented, an entry in the
+project's troubleshooting documentation (Step 1), or in its `README` when it
+has none. A finding with an existing issue offers to add the new evidence there
+as a comment. None selected: go to Step 5.
 
 ## Step 4: File the confirmed fixes
 
@@ -260,14 +259,14 @@ after each `fia-todo` run and before Step 5,
 
 For each confirmed finding, one at a time and in table order, invoke
 `fia:fia-todo` with the finding as its brief: the title, what happened, the
-root cause with its evidence, the proposed fix, its fix kind and the
-owner's repo. A code fix's brief says that a prose instruction in its place
-is rejected; a prose fix's starts with the ⚠️ warning, its reason and the
-code fix considered. Name the target repo when it is not the current
-directory's. End the brief with the line `SCRATCH=<the value of $SCRATCH>`,
-so it keeps this run's state directory. Run `fia-todo` through to its
-verification before the next finding. Its interview settles the details of
-each fix. Do not answer it from your own research.
+root cause with its evidence, the proposed fix, its fix kind and the repository
+it goes to. A code fix's brief says that a prose instruction in its place is
+rejected; a prose fix's starts with the ⚠️ warning, its reason and the code fix
+considered. Name the target repo when it is not the current directory's. End
+the brief with the line `SCRATCH=<the value of $SCRATCH>`, so it keeps this
+run's state directory. Run `fia-todo` through to its verification before the
+next finding. Its interview settles the details of each fix. Do not answer it
+from your own research.
 
 A finding the operator chose to comment on instead: write the evidence, and
 first the ⚠️ warning and its reason for a prose fix, to
@@ -279,7 +278,7 @@ issue's comments").
 ## Step 5: Report
 
 List each finding with its outcome: the issue URL filed or commented on, the
-operator action handed over, or why it was skipped. When the findings file
-named the issues a finding came from, name them too. Append a friction log
-row for each finding filed or commented on, with that issue as its tracking
-issue.
+operator action handed over, or why it was skipped or not filed. When the
+findings file named the issues a finding came from, name them too. Append a
+friction log row for each finding filed or commented on, with that issue as its
+tracking issue.

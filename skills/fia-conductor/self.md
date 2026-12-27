@@ -53,9 +53,7 @@ so two merges of this run never wait for `:qa` at the same time, and step
 On self, no issue of this run (this agent's next one or another agent's)
 may be triggered on an image that lacks this merge. The Factory's workflow
 runs its `:qa` image, and the `ci` run that the merge starts on the default
-branch pushes it in its last step. The `:qa` gate you took before the
-merge holds every trigger and retry of the run until that push is
-verified, and this step releases it.
+branch pushes it in its `image` job.
 
 1. Find the run for the merge commit:
 
@@ -65,24 +63,23 @@ verified, and this step releases it.
      --json databaseId,headSha,status,conclusion --jq ".[] | select(.headSha==\"$sha\")"
    ```
 
-   The run can take a few seconds to appear. If it is not there yet, wait
-   for it ("Waiting": a loop that re-runs the query until it prints a row,
-   for about five minutes in all). `ci.yml` filters on paths, so a merge
-   that touches only docs or config starts no run: if none appears, check
-   that the merge's files are all outside the `on.push.paths` list of
-   `.github/workflows/ci.yml`, log that `:qa` is unchanged, release the
-   gate, and go to step 7.
-2. Wait for it ("wait for a run").
-3. Read the conclusion of the push step, not only the run's:
+   If the run is not there yet, wait for it ("Waiting": a loop that re-runs the
+   query until it prints a row, for about five minutes in all). `ci.yml`
+   filters on paths, so a merge that touches only docs or config starts no run:
+   if none appears, check that the merge's files are all outside the
+   `on.push.paths` list of `.github/workflows/ci.yml`, log that `:qa` is
+   unchanged, release the gate, and go to step 7.
+2. Wait for its `image` job, not for the run: "wait for a run", with
+   `--json jobs --jq '.jobs[] | select(.name=="image") | .status'`.
+3. Read the conclusion of the image push, which alone decides the gate:
 
    ```sh
-   gh run view <id> -R "$REPO" --json conclusion,jobs \
-     --jq '.conclusion, (.jobs[] | select(.name=="image") | .steps[] | select(.name|startswith("Push :qa")) | .conclusion)'
+   gh run view <id> -R "$REPO" --json jobs \
+     --jq '.jobs[] | select(.name=="image") | .steps[] | select(.name|startswith("Push :qa")) | .conclusion'
    ```
 
-   Both must be `success`. Log the run ID and the result with the phase
-   `image`.
-4. If the run on `main` failed, `:qa` still holds the previous image and
+   Log the run ID and the result in an `image` row. On `success`, go to 5.
+4. On any other push result, `:qa` still holds the previous image and
    `main` is broken. Keep the gate. Read the failed job's log as in step 5
    and treat it as a Factory failure: fix it through a PR as in "When the
    Factory fails" (never push to `main` directly), then wait for that
@@ -101,6 +98,9 @@ verified, and this step releases it.
    (`$sha` from 1.). Log the printed line in an `image` row. When both
    match, release the gate. When either differs, keep the gate and treat
    it as a Factory failure ("When the Factory fails").
+6. With the gate released, wait for the run. A job that failed after the push,
+   such as `plugin` (it publishes the `fia` plugin), is a fault of its own:
+   list it, with its log line, under "Factory root causes not fixed".
 
 ## A Factory fault
 

@@ -1,5 +1,10 @@
 # fia-plugin
 
+This repository is generated. The plugin is developed in the Factory's own
+repository, whose CI replaces everything here at each release, so a change
+made or proposed here is overwritten. To report a problem with the plugin, run
+`/fia-outer-loop`.
+
 A Claude Code marketplace with one plugin, `fia`, for projects that have the
 Factory installed. It holds four skills:
 
@@ -38,8 +43,11 @@ Factory installed. It holds four skills:
   you with the reason when only prose (a skill, a doc, an instruction) can
   fix a finding, asks which to fix, and files each through `fia-todo`.
   It works on the Factory's own repository and on any project the Factory is
-  installed on, deriving the Factory's and the plugin's repositories rather
-  than naming them. `/fia-outer-loop <findings file>` starts from findings
+  installed on. A finding about the Factory or this plugin goes to the
+  Factory's repository. When your login cannot read that one, it goes to
+  `agentictrain/fia-issues`, while that one is private and your login can read
+  it; otherwise the report lists it as not filed, with the reason. The question
+  names the repository. `/fia-outer-loop <findings file>` starts from findings
   already researched, as `fia-conductor` passes them.
 - `fia-consumer` drains a queue of the project's own issues, unattended:
   its issues in the `Ready` column of its GitHub Project, leaving the cards
@@ -68,9 +76,7 @@ The skills work from a clone of the project. They read the target from its
 which they take to be GitLab.
 
 `fia install` in the Factory enables the plugin in the project's
-`.claude/settings.json`. This repository is private, so Claude Code needs git
-access to `github.com/agentictrain/fia-plugin` (an SSH key or a `gh` login
-that can read it) to install the plugin.
+`.claude/settings.json`.
 
 To install it by hand:
 

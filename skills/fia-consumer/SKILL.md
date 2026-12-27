@@ -245,7 +245,7 @@ it on the skill text this run's merges released.
 ### 2b. Blockers join the milestone
 
 With a milestone, sort each finding of the batch's run that was filed or
-commented on in the target, or left unfiled as a prose fix: a **blocker** or
+commented on, or left unfiled: a **blocker** or
 a nice-to-have. A finding is a blocker when a milestone issue of the batch
 cannot reach its goal without its fix: the issue was left open because of
 it (its skip reason in `conductor-result-<issue>.md` names it), or it shows
@@ -257,8 +257,8 @@ Add each blocker to the milestone ("add issue `<f>` to the milestone"), and
 log a `milestone` row `#F: added to milestone` whose `why` names the
 milestone issue it blocks. The next read of the queue takes it as a new
 issue, and new issues go before retries (step 1), so the blocker is worked
-before the issue it blocked gets its second try. A blocker filed outside
-the target, or a prose fix (unfiled, or commented on its existing issue),
+before the issue it blocked gets its second try. A blocker not filed, or
+filed outside the target, or a prose fix (unfiled, or commented on its existing issue),
 cannot join the milestone: log it (`<title>: prose, not added` for a prose
 fix), and list it in the final report against the issue it blocks.
 
@@ -329,8 +329,8 @@ Claude Code. With no rows, no such line.
 With a milestone, read its open issues once more. When none is left, say
 the milestone is implemented, with its URL; closing it is the operator's.
 Otherwise say it is not, and list each open issue with the outcome of its
-last try and its blockers filed outside the target or kept out as prose
-fixes. List the blockers added to the milestone, each with the issue it blocked.
+last try and its blockers not filed, filed outside the target or kept out as
+prose fixes. List the blockers added to the milestone, each with the issue it blocked.
 
 With the board, list the Ready cards left alone (other repositories, pull
 requests, draft issues) and the issues this run filed and left for the next

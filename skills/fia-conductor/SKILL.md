@@ -93,8 +93,6 @@ Then derive the repository the Factory itself lives in, and append it to
     .github/workflows/factory.yml | grep -v -E '^(actions/|agentictrain/fia-github-action$)'
   ```
 
-  When neither gives a repository, stop with a message that names
-  `.github/workflows/factory.yml` or the command that failed.
 - **GitLab**: the `org.opencontainers.image.source` label of the image the
   `factory` job runs. The job is in `.gitlab/factory-ci.yml`, or in
   `.gitlab-ci.yml` when the project has no such file. When its `image:`
@@ -114,8 +112,10 @@ Then derive the repository the Factory itself lives in, and append it to
 Write `FACTORY_HOST` and `FACTORY_REPO` into `forge.env` and log them in the
 `start` row. `SELF` is `yes` when `FACTORY_HOST` and `FACTORY_REPO` equal
 `HOST` and `REPO`: the run operates the Factory on its own repository.
-Otherwise the target is a tenant. If the Factory's repository cannot be
-derived, stop with a message that names the file or the command that failed.
+Otherwise the target is a tenant: run `findings-repo.sh` too ("When the
+Factory fails"), so that every agent of the run files in one place. If the
+Factory's repository cannot be derived, stop with a message that names the
+file or the command that failed.
 
 ### Forge operations
 
@@ -779,7 +779,8 @@ The dispatcher runs, in order:
    it asks the operator which findings to fix (the one question of the run,
    see "Rules"), files each one chosen through `fia:fia-todo`, and reports.
    Log one `outer-loop` row per finding with its outcome (the issue filed or
-   commented on, the operator action handed over, or why it was skipped).
+   commented on, the operator action handed over, or why it was skipped or
+   not filed).
 8. Log the `exit` row and write the final report.
 
 The brief, with every `<…>` filled in (the commit line's `<agenticfactory[bot]@…>` is literal, see below):
@@ -866,28 +867,28 @@ First decide where the fault is:
   it never compiled when it should have.
 
 A fault in the Factory on a **tenant**: you do not fix the Factory from
-here. File a Bug on the Factory's repository with `gh` (it lives on
-`FACTORY_HOST`; use the GitLab column if that is not github.com). Write the
-body to a file and send it:
+here. File a Bug where "Where Factory and plugin findings are filed" of
+`<this skill's base directory>/../fia-outer-loop/SKILL.md` says (use the GitLab
+column if `FINDINGS_HOST` is not github.com), and only when `forge.env` has a
+`FINDINGS_REPO` that is not empty. When an open issue there already tracks the cause (`gh issue list -R "$FINDINGS_REPO" --state open --search
+"<terms>"`), comment the new evidence on it instead. Write the body to a file
+and send it:
 
 ```sh
 jq -n --arg title "<area>: <what broke>" --rawfile body "$SCRATCH/factory-bug.md" \
   '{title: $title, type: "Bug", body: $body}' > "$SCRATCH/factory-bug-req.json"
-gh api -X POST "repos/$FACTORY_REPO/issues" --input "$SCRATCH/factory-bug-req.json" \
+gh api -X POST "repos/$FINDINGS_REPO/issues" --input "$SCRATCH/factory-bug-req.json" \
   > "$SCRATCH/factory-bug-resp.json"
 ```
 
 The body names the tenant (`$HOST/$REPO`), the issue, the run or pipeline
 IDs and their URLs, the failing log lines, and what you expected. If the API
-rejects `type`, repeat without it and say so in the report. First check that
-no open issue on the Factory's repository already tracks the cause
-(`gh issue list -R "$FACTORY_REPO" --state open --search "<terms>"`); if one
-does, comment the new evidence on it instead. Log a `skip` row for the
-tenant issue that names the Bug's URL, and go on with the queue (your
-next follow-up, or your result).
+rejects `type`, repeat without it. When the response has no `type`, your result
+says so. A Bug that cannot be filed goes there in full, with the reason, under
+"Factory root causes not fixed". Log a `skip` row for the tenant issue with the
+Bug's URL or that reason, and go on (your next follow-up, or your result).
 
-A fault in the Factory on **self**: fix the Factory, then retry the issue,
-as "A Factory fault" of `self.md` says.
+A fault in the Factory on **self**: follow "A Factory fault" of `self.md`.
 
 ## Rules
 
@@ -932,11 +933,10 @@ human" with each follow-up left out for its `human:*` label (number, title,
 URL and the label) and each check the run could not validate (number,
 title, URL and the reason), every default taken for a question
 the operator did not answer (issue, question, answer), the Bugs filed on
-the Factory's repository (tenant), any Factory root causes seen but not
-fixed, a section "Findings" with each finding of the run (title, owner,
-the issues it came from, and its outcome from `fia-outer-loop`: the issue
-filed or commented on, the operator action handed over, or why it was
-skipped), or that there were no findings, the `parallel:<n>` the run
-used, the checkout's branch and commit at
-start and at exit, the worklog's absolute path (`$WORKLOG`), and
+the Factory (tenant), any Factory root causes seen but not fixed, a section
+"Findings" with each finding of the run (title, owner, the issues it came
+from, and its outcome from `fia-outer-loop`: the issue filed or commented on,
+the operator action handed over, or why it was skipped or not filed), or that
+there were no findings, the `parallel:<n>` the run used, the checkout's branch
+and commit at start and at exit, the worklog's absolute path (`$WORKLOG`), and
 `$SCRATCH`'s path, which holds the check outputs and result files.

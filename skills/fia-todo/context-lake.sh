@@ -102,6 +102,7 @@ fetch_lake() {
     die 1 "context_lake_path \"$path\": no such folder in $LAKE_REPO at $LAKE_COMMIT"
   LAKE_VISIBILITY=$(visibility "$LAKE_REPO")
   TARGET_VISIBILITY=$LAKE_VISIBILITY
+  # shellcheck disable=SC2034 # read as ${!v} below
   [ "$LAKE_REPO" = "$REPO" ] || TARGET_VISIBILITY=$(visibility "$REPO")
   for v in LAKE_DIR LAKE_COMMIT LAKE_PATH LAKE_REPO LAKE_VISIBILITY TARGET_VISIBILITY; do
     printf '%s=%q\n' "$v" "${!v}"

@@ -1,6 +1,6 @@
 ---
 name: fia-consumer
-description: Works a queue of the target repository's own issues to the end, unattended. The queue is either its issues in the `Ready` column of the GitHub Project named by its `github_project` setting (other repositories' cards stay where they are), or with `milestone:<title>` every open issue of that GitHub or GitLab milestone, until the milestone is implemented. It takes the top issues of the queue in batches of `parallel:<n>` (default one) and runs each batch through one `/fia-conductor` run, which files the batch's findings through `/fia-outer-loop`. It answers for the operator, approving every finding but a prose fix, which it leaves in a file for the operator to decide on, and taking every recommendation of the `/fia-todo` interviews, and goes back for the next batch until the queue is empty; on the board, the issues the run itself files wait in `Ready` for the next run. Takes an optional `milestone:<title>` and `parallel:<n>`. Use when the operator invokes `/fia-consumer`, or asks to "work the board", "drain the Ready issues" or "implement the milestone".
+description: Works a queue of the target repository's own issues to the end, unattended. The queue is either its issues in the `Ready` column of the GitHub Project named by its `github_project` setting (other repositories' cards stay where they are), or with `milestone:<title>` every open issue of that GitHub or GitLab milestone, until the milestone is implemented. It takes the top issues of the queue in batches of `parallel:<n>` (default one) and runs each batch through one `/fia-conductor` run, which files the batch's findings through `/fia-outer-loop`. It answers for the operator, approving every finding but a prose fix, which it leaves in a file for the operator to decide on, reporting the code fixes filed with no check, and taking every recommendation of the `/fia-todo` interviews, and goes back for the next batch until the queue is empty; on the board, the issues the run itself files wait in `Ready` for the next run. Takes an optional `milestone:<title>` and `parallel:<n>`. Use when the operator invokes `/fia-consumer`, or asks to "work the board", "drain the Ready issues" or "implement the milestone".
 argument-hint: "[milestone:<title>] [parallel:<n>]"
 ---
 
@@ -184,7 +184,8 @@ batches, so these files are the run's memory: read them back at every pick.
 The batches that ran on skill text behind origin's go in
 `$SCRATCH/consumer-behind.txt` (step 1b), and the prose fixes left unfiled in
 `$SCRATCH/consumer-prose.tsv` (title, reason, the issues it came from, the
-file it went to; "Answering for the operator").
+file it went to; "Answering for the operator"), and the code fixes filed with
+no check in `$SCRATCH/consumer-no-check.tsv` (title, reason, the issues it came from).
 
 ## The loop
 
@@ -292,7 +293,8 @@ answer, you give the answer yourself and carry on in the same turn.
   prose fix (`Fix kind: prose`, `fia-outer-loop`'s "The fix kind"), each
   with the option it offers: file the fix; comment the evidence on the
   existing issue; file the follow-up investigation of an `unresolved`
-  finding. An environment finding's operator action is not yours to take:
+  finding. Add the row of each code fix with `Shift left: none` to
+  `consumer-no-check.tsv`. An environment finding's operator action is not yours to take:
   list it in the final report. A prose fix with an existing issue gets its
   comment, which carries the warning and the reason. Leave each other prose
   fix unfiled, for the operator: append its whole section of the findings
@@ -338,7 +340,8 @@ one.
 
 Then the prose fixes left unfiled, from `consumer-prose.tsv` (title, reason,
 the issues it came from), with each file's path and the command
-`/fia-outer-loop <that path>`, which asks about them; the environment
+`/fia-outer-loop <that path>`, which asks about them; the code fixes filed
+with no check, from `consumer-no-check.tsv`, each with its reason; the environment
 actions handed to the operator, the merge whose `:qa` image was not verified
 when a stuck gate stopped the run, the `parallel:<n>` used, and the
 worklog's path. Each `fia-conductor` run already reported its defaults and

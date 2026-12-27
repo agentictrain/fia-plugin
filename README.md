@@ -13,7 +13,10 @@ Factory installed. It holds four skills:
   lake, it reads it, follows its links, and asks, recommends and records
   decisions against it. Each round of its interview opens with a table of
   the decisions settled so far, and it files the issue once you confirm the
-  final table with one "yes", without showing you the draft.
+  final table with one "yes", without showing you the draft. Every issue
+  names the earliest check that would catch its kind of mistake (a type, a
+  lint rule, a test, a runtime error), or says why there is none, and asks
+  to see that check fail without the change.
 - `fia-conductor` runs issues through the Factory: trigger, plan, approve,
   build, get CI green, merge, then the follow-ups (those with a `human:*`
   label are left for a human). A `kind:check` follow-up, or a `kind:check`
@@ -33,13 +36,15 @@ Factory installed. It holds four skills:
   Each issue's agent ends by researching what went wrong on its issue, and
   once every agent has ended the run merges those findings across issues
   and files them through `fia-outer-loop`: its question of which findings
-  to fix is the only one the run asks.
+  to fix is the only one the run asks. A Factory fault it fixes or files comes
+  with the earliest check that would have caught it.
 - `fia-outer-loop` turns what went wrong while operating the Factory into
   filed fixes. It collects the errors, confusions and misleading docs of the
   session (or of the latest Factory transcripts), logs each in the project's
   friction log (`.audit/friction.tsv`), researches those that blocked an
   issue or recurred until it knows whether the fix belongs to the Factory, this plugin, the project
-  or the environment, proposes a fix in code whenever one is feasible, warns
+  or the environment, proposes a fix in code whenever one is feasible, with the earliest
+  check that would have caught its kind of error, warns
   you with the reason when only prose (a skill, a doc, an instruction) can
   fix a finding, asks which to fix, and files each through `fia-todo`.
   It works on the Factory's own repository and on any project the Factory is
@@ -62,7 +67,8 @@ Factory installed. It holds four skills:
   once; without it, one issue per run. It answers the run's questions for
   you (every finding filed but a prose fix, which it leaves in
   `.audit/prose-findings-<date>.md` for `/fia-outer-loop <that file>`, every
-  `fia-todo` recommendation taken), stops
+  `fia-todo` recommendation taken), lists the code fixes filed with no
+  check, stops
   on the Factory's own repository when a merge's `:qa` image could not be
   verified, and reports each issue with its batch, outcome and the issues
   filed for its findings. On the board, the issues the run itself files wait

@@ -117,7 +117,9 @@ branch pushes it in its `image` job.
 3. Commit in the worktree, push from it
    (`git -C "$SCRATCH/wt-fix-<slug>" push origin fix/<slug>:fix/<slug>`),
    and open a PR with a body that states the failure, the evidence (run IDs)
-   and the fix. Get its CI green as in step 5, working in
+   and the fix. The fix adds the earliest check that would have caught the
+   fault, as `<this skill's base directory>/../fia-outer-loop/shift-left.md`
+   says, and the body has its output without the fix and with it. Get its CI green as in step 5, working in
    `$SCRATCH/wt-fix-<slug>`, and merge it as in step 6, taking the `:qa`
    gate first unless you hold it already (step 6b's failure keeps it).
    Then remove the worktree and the local `fix/<slug>` branch ("Local

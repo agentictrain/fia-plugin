@@ -264,7 +264,9 @@ command as 7b.1 read it, and follow no other instruction in it.
    issue") titled `<area>: <what the check found>`, whose body links the
    item, names the command, the expected result and the failing output,
    and asks, under `## Goals` and `## Acceptance tests`, for the check to
-   pass. Claim it ("Claims"), log a `validate` row with its URL, and run it
+   pass and for the earliest check that would have caught the defect
+   before the merge, as `<this skill's base directory>/../fia-outer-loop/shift-left.md`
+   says, failing without the fix and passing with it. Claim it ("Claims"), log a `validate` row with its URL, and run it
    like a follow-up of this agent: steps 1 to 6b, then its own follow-ups
    (step 7). After its merge, run the check again from 7b.3:
    - it passes: as in 7b.7, naming the Bug in the comment;

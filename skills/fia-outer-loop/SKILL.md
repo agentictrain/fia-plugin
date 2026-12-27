@@ -1,6 +1,6 @@
 ---
 name: fia-outer-loop
-description: Turns what went wrong while operating the Factory into filed fixes, on the Factory's own repository or on a project the Factory is installed on (GitHub or GitLab, read from the `origin` remote). Reads the current conversation (or, in a fresh session, the latest Factory session transcripts) for Factory errors, flaws, confusions, misleading instructions or docs, and possible improvements; logs each one in the project's friction log, and takes further only those that blocked an issue or recurred; researches each of these with hypotheses and evidence until it knows whether the fix belongs to the Factory, the fia plugin, a tenant project, or the environment; proposes per finding the smallest fix in deterministic code feasible in any owner's repository, and a prose fix only when no code fix is feasible, with a warning and its reason; asks the operator which to fix; and files each confirmed one through `/fia-todo`, one at a time. Given a findings file (as `fia-conductor` passes at the end of a run, merged from its issue agents), it starts from those findings at the question. Its "Collect and research" section is what each `fia-conductor` issue agent follows on its own issue. Use when the operator invokes `/fia-outer-loop`, or asks to "run the outer loop", "learn from this session", "what went wrong with the factory here" or "file the factory problems we hit".
+description: Turns what went wrong while operating the Factory into filed fixes, on the Factory's own repository or on a project the Factory is installed on (GitHub or GitLab, read from the `origin` remote). Reads the current conversation (or, in a fresh session, the latest Factory session transcripts) for Factory errors, flaws, confusions, misleading instructions or docs, and possible improvements; logs each one in the project's friction log, and takes further only those that blocked an issue or recurred; researches each of these with hypotheses and evidence until it knows whether the fix belongs to the Factory, the fia plugin, a tenant project, or the environment; proposes per finding the smallest fix in deterministic code feasible in any owner's repository, with the earliest check that would have caught its kind of error, and a prose fix only when no code fix is feasible, with a warning and its reason; asks the operator which to fix; and files each confirmed one through `/fia-todo`, one at a time. Given a findings file (as `fia-conductor` passes at the end of a run, merged from its issue agents), it starts from those findings at the question. Its "Collect and research" section is what each `fia-conductor` issue agent follows on its own issue. Use when the operator invokes `/fia-outer-loop`, or asks to "run the outer loop", "learn from this session", "what went wrong with the factory here" or "file the factory problems we hit".
 argument-hint: "[<findings file>]"
 ---
 
@@ -178,7 +178,11 @@ each one the finding and the owner table above. For each one:
    then the one where that code would live. Propose prose only when no code
    fix is feasible, for a reason of "The fix kind". Among the feasible fixes
    of that kind, take the smallest that removes the cause: the files and
-   lines it touches and the observable behaviour it changes. The size or
+   lines it touches and the observable behaviour it changes. Name the
+   earliest check that would have caught its kind of error, as
+   `shift-left.md`, next to this file, says. The fix adds that check when
+   both live in one repository; otherwise the check is a finding of its
+   own, and each names the other. The size or
    cost of a code fix is no reason for prose. No refactors, and no hardening
    beyond what the evidence shows. The fix must apply to both forges unless
    the cause is on one only.
@@ -204,7 +208,9 @@ generate or check it. An `unresolved` finding, and an environment finding
 whose only fix is an operator action, have the kind `none`.
 
 **The return shape.** Each finding is a section of these lines, evidence after
-its line; the `Prose` and `Code fix` lines are for a `prose` fix only:
+its line; the `Shift left`, `Fails without the change` and `Prose to delete`
+lines are for a `code` fix only, the `Prose` and `Code fix` lines for a
+`prose` fix only:
 
 ```markdown
 ### <title>
@@ -213,6 +219,9 @@ Root cause: <the cause, with its evidence: commands and outputs, file:line, URLs
 Refuted: <a refuted hypothesis; one line each>
 Proposed fix: <the fix>
 Fix kind: <code|prose|none>
+Shift left: <type|lint|test|runtime|none>: <the check, and where it runs; or the reason for none>
+Fails without the change: <the command, and the failure it must show>
+Prose to delete: <file:line, or none>
 Prose reason: <judgement|nothing-executable|text-fault>: <why no code fix is feasible>
 Code fix considered: <the code fix, and why it fails>
 Existing issue: <the issue, or none>
@@ -230,9 +239,10 @@ the argument or Step 2's, and complete each field it names, researching as
 Step 2 says, until it exits 0.
 
 Show the operator one table with all findings, ordered by impact: number,
-title (starting with ⚠️ for a prose fix), owner, proposed fix in one line,
-confidence, existing issue, and the issues it came from when the findings
-file names them. Below it, give each finding's evidence in two to four
+title (starting with ⚠️ for a prose fix only), owner, proposed fix in one
+line, "Caught by" (the shift-left level and the check, or `none` and the
+reason), confidence, existing issue, and the issues it came from when the
+findings file names them. Below it, give each finding's evidence in two to four
 lines, and for a prose fix its reason and the code fix considered with why
 it fails, then the number of findings that ended at the gate, with the
 friction log's path.
@@ -241,9 +251,9 @@ Then ask with `AskUserQuestion` (`multiSelect: true`), with up to four findings
 per question and four questions per call, in as many calls as it takes, about
 every finding but the ones that cannot be filed ("Where Factory and plugin
 findings are filed"). Each option's description names the owner, the repository
-the issue goes to and the fix, and for a prose fix starts with ⚠️ and its
-reason in a few words. An `unresolved` finding offers a follow-up investigation
-instead. An environment finding has no repo to file on: offer the operator
+the issue goes to and the fix, for a code fix its shift-left level, and for
+a prose fix starts with ⚠️ and its reason in a few words. An `unresolved`
+finding offers a follow-up investigation instead. An environment finding has no repo to file on: offer the operator
 action that fixes it, and, if it should be documented, an entry in the
 project's troubleshooting documentation (Step 1), or in its `README` when it
 has none. A finding with an existing issue offers to add the new evidence there
@@ -261,7 +271,10 @@ For each confirmed finding, one at a time and in table order, invoke
 `fia:fia-todo` with the finding as its brief: the title, what happened, the
 root cause with its evidence, the proposed fix, its fix kind and the repository
 it goes to. A code fix's brief says that a prose instruction in its place is
-rejected; a prose fix's starts with the ⚠️ warning, its reason and the code fix
+rejected, and carries its `Shift left`, `Fails without the change` and
+`Prose to delete` lines and an acceptance test: the check fails on the code
+without the change and passes with it, with both outputs in the PR or MR.
+A prose fix's brief starts with the ⚠️ warning, its reason and the code fix
 considered. Name the target repo when it is not the current directory's. End
 the brief with the line `SCRATCH=<the value of $SCRATCH>`, so it keeps this
 run's state directory. Run `fia-todo` through to its verification before the

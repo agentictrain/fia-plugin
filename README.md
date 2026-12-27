@@ -81,7 +81,7 @@ which they take to be GitLab.
 To install it by hand:
 
 ```
-/plugin install fia --marketplace agentictrain/fia-plugin
+claude plugin install fia --marketplace agentictrain/fia-plugin --scope project
 ```
 
 Auto-update is off by default for this marketplace, so a project keeps its

@@ -144,8 +144,8 @@ call prints its error JSON on stdout.
 | a job's log | `gh api "repos/$REPO/actions/jobs/<job-id>/logs"` (`gh run view --log-failed` can fail with a permission error on its cache) | `glab api "projects/$PROJECT_ENC/jobs/<job-id>/trace"` |
 | rerun a job | `gh run rerun -R "$REPO" --job <job-id>`, then "wait for a run" on the same `<id>`, then "a run's jobs" again and read the rerun job's log ("a job's log") with the job id that list now shows | `glab api --method POST "projects/$PROJECT_ENC/jobs/<job-id>/retry"`: the new job id is `.id`. Wait for it: `for i in $(seq 4); do s=$(glab api "projects/$PROJECT_ENC/jobs/<new id>" \| jq -r .status); case $s in success\|failed\|canceled) break;; esac; sleep 30; done; echo "$s"`, again until it prints `success`, `failed` or `canceled`; then read `glab api "projects/$PROJECT_ENC/jobs/<new id>/trace"` |
 | open PR or MR of a branch | `gh pr list -R "$REPO" --state open --head <branch> --json number,url,title` | `glab api "projects/$PROJECT_ENC/merge_requests?state=opened&source_branch=<branch, URL-encoded>" \| jq '[.[] \| {number: .iid, url: .web_url, title}]'` |
-| the CI configured for a PR or MR `<mr>` (after `git -C "$CHECKOUT" fetch -q origin`; needs "the changed files of a PR or MR") | `git -C "$CHECKOUT" ls-tree --name-only origin/<default branch> .github/workflows/`, then `git -C "$CHECKOUT" show origin/<default branch>:<file>` for each file but `factory.yml`. A workflow counts when a `pull_request`, `pull_request_target` or `push` trigger under `on:` would start for the PR's files: it has no `paths` or `paths-ignore`, or its `paths` match at least one changed file, or its `paths-ignore` do not match all of them (GitHub's filter-pattern syntax). Configured when some workflow counts; not configured when none does, and then name the workflow and the filter that matches none of the files as evidence | `git -C "$CHECKOUT" show origin/<default branch>:.gitlab-ci.yml`: not configured when the file is missing, when its `workflow: rules` start a pipeline only for `$CI_PIPELINE_SOURCE == "trigger"`, when every job in it is the Factory's `factory` job or comes from `.gitlab/factory-ci.yml`, or when no other job counts. A job counts when one of its `rules` matches without a `changes:` clause or with a `changes:` matching at least one changed file; for `only:`/`except:`, a `changes:` there counts unless it clearly matches no changed file. Name the `changes:` that matches none of the files as evidence |
-| the CI runs of a PR or MR | `gh run list -R "$REPO" --branch <branch> --limit 3 --json databaseId,workflowName,status,conclusion,headSha` | `glab api "projects/$PROJECT_ENC/merge_requests/<mr>/pipelines" \| jq '[.[] \| {id, status, sha}]'` |
+| the CI configured for a PR or MR `<mr>` (after `git -C "$CHECKOUT" fetch -q origin`; needs "the changed files of a PR or MR") | `git -C "$CHECKOUT" ls-tree --name-only origin/<default branch> .github/workflows/`, then `git -C "$CHECKOUT" show origin/<default branch>:<file>` for each file but `factory.yml`. A workflow counts when a `pull_request`, `pull_request_target` or `push` trigger under `on:` would start for the PR's files: it has no `paths` or `paths-ignore`, or its `paths` match at least one changed file, or its `paths-ignore` do not match all of them (GitHub's filter-pattern syntax). Configured when some workflow counts, and the workflows that count are those step 5 waits for; not configured when none does, and then name the workflow and the filter that matches none of the files as evidence | `git -C "$CHECKOUT" show origin/<default branch>:.gitlab-ci.yml`: not configured when the file is missing, when its `workflow: rules` start a pipeline only for `$CI_PIPELINE_SOURCE == "trigger"`, when every job in it is the Factory's `factory` job or comes from `.gitlab/factory-ci.yml`, or when no other job counts. A job counts when one of its `rules` matches without a `changes:` clause or with a `changes:` matching at least one changed file; for `only:`/`except:`, a `changes:` there counts unless it clearly matches no changed file. Name the `changes:` that matches none of the files as evidence |
+| the CI runs of a PR or MR | `gh run list -R "$REPO" --branch <branch> --limit 20 --json databaseId,workflowName,status,conclusion,headSha`: the first row of a workflow is its newest run, and a run's `workflowName` is its file's `name:`, or the file's path when it has none | `glab api "projects/$PROJECT_ENC/merge_requests/<mr>/pipelines" \| jq '[.[] \| {id, status, sha, source}]'`: the first pipeline of each `source` is its newest |
 | the changed files of a PR or MR | `gh pr view <mr> -R "$REPO" --json files --jq '.files[].path'` (it lists at most 100 files) | `glab api --paginate "projects/$PROJECT_ENC/merge_requests/<mr>/diffs?per_page=100" \| jq -r '.[] \| .new_path, .old_path' \| sort -u` |
 | merge a PR or MR | `gh pr merge <mr> -R "$REPO" --merge` | `glab mr merge <mr> -R "$REPO" --yes --auto-merge=false` |
 | read a PR or MR | `gh pr view <mr> -R "$REPO" --json state,mergedAt,body,mergeCommit` | `glab api "projects/$PROJECT_ENC/merge_requests/<mr>" \| jq '{state, merged_at, body: .description, merge_commit_sha}'` (`state` is `merged` once merged) |
@@ -447,8 +447,7 @@ failed: go to "When the Factory fails".
 
 First read "the CI configured for a PR or MR `<mr>`" on the default branch,
 with "the changed files of a PR or MR"; it settles at once whether a CI run
-will ever start for this PR or MR. A path filter that matches none of its
-files means none is configured. An uncertain match (a `!` negation, a
+will ever start for this PR or MR. An uncertain match (a `!` negation, a
 complex `**`) or a file list that may be cut off (100 or more files from
 `gh pr view --json files`) counts as configured. When none is configured,
 poll for no run: log a `ci` row `#N: no CI configured` with the workflow or
@@ -461,10 +460,13 @@ can merge" says it can. A diff that does not do what an acceptance test asks
 is a failing job: fix it as below, from step 2. Read the operation again after
 each push to the branch in this step: a fix commit can change the files and start CI.
 
-When CI is configured, find the PR's or MR's CI runs ("the CI runs of a PR or MR") and wait for
-the newest. Read its jobs ("a run's jobs"). The repository's
-CI decides which jobs run and in what order. A job that fails may skip the
-ones after it.
+When CI is configured, find the PR's or MR's CI runs ("the CI runs of a PR
+or MR"), wait for each run that applies, and read its jobs ("a run's jobs").
+On GitHub, that is the newest run of each workflow that counts. When it is on
+a commit older than the head and a file changed since
+(`git -C "$CHECKOUT" diff --name-only <its sha> origin/<branch>`) matches
+that workflow's filter, the run that applies is its run on the head, still to
+come. On GitLab, it is the newest pipeline of each `source` on the head commit.
 
 When a job fails:
 
@@ -499,7 +501,7 @@ code follows the list below.
    `fix(test): …`) whose body says what failed and why, ending with the
    attribution line from the brief and no other `Co-Authored-By` line. Push with an explicit refspec:
    `git -C "$SCRATCH/wt-issue-N" push origin factory/issue-N:factory/issue-N`.
-6. Watch the new CI run. Repeat until every job passes.
+6. Watch the new CI runs. Repeat until every job passes.
 
 If the same job fails three times for different reasons, or the fix would
 change the issue's decisions, do not ask: leave the PR or MR open,
@@ -522,13 +524,11 @@ worktree (step 2 of the failing-job list), with any secret loaded as in step
 job id as evidence and `rerun passed` or `rerun failed` as result. Go on
 only when the rerun passes on its first attempt (a pass after a retry fails
 this check again). When it fails, it is a failing job: follow the
-failing-job list from item 1, then watch the new run (item 6); this rule
-reads that run's green jobs again.
+failing-job list from item 1, then watch the new runs (item 6); this rule
+reads their green jobs again.
 
-When every job passes, check "whether a PR or MR can merge". The default
-branch can move while CI runs, for example when another PR or MR lands,
-and the PR or MR stops being mergeable. Then bring it up to date by merging
-the default branch into it. Never rebase it and never force-push:
+When every job passes, check "whether a PR or MR can merge". When it cannot,
+bring it up to date by merging the default branch into it. Never rebase it and never force-push:
 
 1. Get the worktree as in step 2 of the failing-job list, then
    `git -C "$SCRATCH/wt-issue-N" merge --no-ff --no-commit origin/<default branch>`.
@@ -548,7 +548,7 @@ the default branch into it. Never rebase it and never force-push:
    (or says there was no conflict), ending with the attribution line from
    the brief and no other `Co-Authored-By` line. Push with the explicit refspec:
    `git -C "$SCRATCH/wt-issue-N" push origin factory/issue-N:factory/issue-N`.
-5. Log a `fix` row with the merge commit, and watch the new CI run from the
+5. Log a `fix` row with the merge commit, and watch the new CI runs from the
    top of this step.
 
 ### 6. Merge

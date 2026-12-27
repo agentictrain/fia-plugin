@@ -44,16 +44,10 @@ Every retry, and a check job (`check.md` 7b.3) that starts a Factory run on
 a test project, takes the gate as a trigger does: "When the Factory fails",
 the one retry of a cancelled run ("Rules"). The job holds it to its exit code.
 
-A merge holds the gate from before the merge until its image is verified,
-so two merges of this run never wait for `:qa` at the same time, and step
-6b's check of the merge commit stays exact.
-
 ## 6b. Wait for the fresh `:qa` image
 
 On self, no issue of this run (this agent's next one or another agent's)
-may be triggered on an image that lacks this merge. The Factory's workflow
-runs its `:qa` image, and the `ci` run that the merge starts on the default
-branch pushes it in its `image` job.
+may be triggered on an image that lacks this merge.
 
 1. Find the run for the merge commit:
 
@@ -68,7 +62,7 @@ branch pushes it in its `image` job.
    filters on paths, so a merge that touches only docs or config starts no run:
    if none appears, check that the merge's files are all outside the
    `on.push.paths` list of `.github/workflows/ci.yml`, log that `:qa` is
-   unchanged, release the gate, and go to step 7.
+   unchanged, release the gate, and go to 6.
 2. Wait for its `image` job, not for the run: "wait for a run", with
    `--json jobs --jq '.jobs[] | select(.name=="image") | .status'`.
 3. Read the conclusion of the image push, which alone decides the gate:
@@ -83,7 +77,7 @@ branch pushes it in its `image` job.
    `main` is broken. Keep the gate. Read the failed job's log as in step 5
    and treat it as a Factory failure: fix it through a PR as in "When the
    Factory fails" (never push to `main` directly), then wait for that
-   merge's image the same way, and release the gate. Then go to step 7.
+   merge's image the same way, and release the gate. Then go to 6.
 5. A green push step does not prove that `:qa` still holds that build:
    something outside CI can push over it before the next run pulls it.
    Run the image the Factory's workflow runs and read what it reports:
@@ -98,9 +92,13 @@ branch pushes it in its `image` job.
    (`$sha` from 1.). Log the printed line in an `image` row. When both
    match, release the gate. When either differs, keep the gate and treat
    it as a Factory failure ("When the Factory fails").
-6. With the gate released, wait for the run. A job that failed after the push,
-   such as `plugin` (it publishes the `fia` plugin), is a fault of its own:
-   list it, with its log line, under "Factory root causes not fixed".
+6. With the gate released, wait for every push run of the merge commit:
+   `sha=$(gh pr view <pr> -R "$REPO" --json mergeCommit --jq .mergeCommit.oid); gh run list -R "$REPO" --commit "$sha" --event push --json databaseId,workflowName,status,conclusion`,
+   again as in 1., until each workflow of `.github/workflows/` whose `push` trigger
+   (branches and `paths`) matches the merge's files has a row, and every
+   row is `completed`. A failed job of any of them is a fault of its own
+   that neither keeps the gate nor holds the queue: list it, with its log
+   line, under "Factory root causes not fixed". Then go to step 7.
 
 ## A Factory fault
 

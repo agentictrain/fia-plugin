@@ -1,6 +1,6 @@
 ---
 name: fia-consumer
-description: Works a queue of the target repository's own issues to the end, unattended. The queue is either its issues in the `Ready` column of the GitHub Project named by its `github_project` setting (other repositories' cards stay where they are), or with `milestone:<title>` every open issue of that GitHub or GitLab milestone, until the milestone is implemented. It takes the top issues of the queue in batches of `parallel:<n>` (default one) and runs each batch through one `/fia-conductor` run, which files the batch's findings through `/fia-outer-loop`. It answers for the operator, approving every finding and taking every recommendation of the `/fia-todo` interviews, and goes back for the next batch until the queue is empty; on the board, the issues the run itself files wait in `Ready` for the next run. Takes an optional `milestone:<title>` and `parallel:<n>`. Use when the operator invokes `/fia-consumer`, or asks to "work the board", "drain the Ready issues" or "implement the milestone".
+description: Works a queue of the target repository's own issues to the end, unattended. The queue is either its issues in the `Ready` column of the GitHub Project named by its `github_project` setting (other repositories' cards stay where they are), or with `milestone:<title>` every open issue of that GitHub or GitLab milestone, until the milestone is implemented. It takes the top issues of the queue in batches of `parallel:<n>` (default one) and runs each batch through one `/fia-conductor` run, which files the batch's findings through `/fia-outer-loop`. It answers for the operator, approving every finding but a prose-only fix, which it leaves in a file for the operator to decide on, and taking every recommendation of the `/fia-todo` interviews, and goes back for the next batch until the queue is empty; on the board, the issues the run itself files wait in `Ready` for the next run. Takes an optional `milestone:<title>` and `parallel:<n>`. Use when the operator invokes `/fia-consumer`, or asks to "work the board", "drain the Ready issues" or "implement the milestone".
 argument-hint: "[milestone:<title>] [parallel:<n>]"
 ---
 
@@ -182,7 +182,9 @@ number per line, the milestone's issues tried a second time in
 findings filed or commented on). The conversation grows long over many
 batches, so these files are the run's memory: read them back at every pick.
 The batches that ran on skill text behind origin's go in
-`$SCRATCH/consumer-behind.txt` (step 1b).
+`$SCRATCH/consumer-behind.txt` (step 1b), and the prose fixes left unfiled in
+`$SCRATCH/consumer-prose.tsv` (title, reason, the issues it came from, the
+file it went to; "Answering for the operator").
 
 ## The loop
 
@@ -243,22 +245,22 @@ it on the skill text this run's merges released.
 ### 2b. Blockers join the milestone
 
 With a milestone, sort each finding of the batch's run that was filed or
-commented on in the target: a **blocker** or a nice-to-have. A finding is a
-blocker when a milestone issue of the batch cannot reach its goal without
-its fix: the issue was left open because of it (its skip reason in
-`conductor-result-<issue>.md` names it), or it shows that a merged issue's
-goal is not met. Every other finding is a nice-to-have, such as friction
-that slowed a run whose issue merged with its goal met, and stays out of
-the milestone.
+commented on in the target, or left unfiled as a prose fix: a **blocker** or
+a nice-to-have. A finding is a blocker when a milestone issue of the batch
+cannot reach its goal without its fix: the issue was left open because of
+it (its skip reason in `conductor-result-<issue>.md` names it), or it shows
+that a merged issue's goal is not met. Every other finding is a
+nice-to-have, such as friction that slowed a run whose issue merged with its
+goal met, and stays out of the milestone.
 
 Add each blocker to the milestone ("add issue `<f>` to the milestone"), and
 log a `milestone` row `#F: added to milestone` whose `why` names the
 milestone issue it blocks. The next read of the queue takes it as a new
 issue, and new issues go before retries (step 1), so the blocker is worked
 before the issue it blocked gets its second try. A blocker filed outside
-the target (on the Factory's or the plugin's repository) cannot join the
-milestone: log it, and list it in the final report against the issue it
-blocks.
+the target (on the Factory's or the plugin's repository), or a prose fix left
+unfiled, cannot join the milestone: log it (`<title>: prose, not filed` for a
+prose fix), and list it in the final report against the issue it blocks.
 
 ### 3. A stuck `:qa` gate stops the run
 
@@ -286,12 +288,17 @@ batch. `fia-outer-loop` and `fia-todo` are written for an operator at the
 keyboard: wherever they would call `AskUserQuestion` or stop to wait for an
 answer, you give the answer yourself and carry on in the same turn.
 
-- **`fia-outer-loop`, "Ask which to fix"**: approve every finding, each with
-  the option it offers: file the fix; comment the evidence on the existing
-  issue; file the follow-up investigation of an `unresolved` finding; file
-  the troubleshooting entry of an environment finding. An environment
-  finding's operator action is not yours to take: list it in the final
-  report.
+- **`fia-outer-loop`, "Ask which to fix"**: approve every finding but a
+  prose fix (`Fix kind: prose`, `fia-outer-loop`'s "The fix kind"), each
+  with the option it offers: file the fix; comment the evidence on the
+  existing issue; file the follow-up investigation of an `unresolved`
+  finding. An environment finding's operator action is not yours to take:
+  list it in the final report. A prose fix with an existing issue gets its
+  comment, which carries the warning and the reason. Leave each other prose
+  fix unfiled, for the operator: append its whole section of the findings
+  file, from its `### ` line to the next, to
+  `$CHECKOUT/.audit/prose-findings-$(date -u +%F).md`, which stays untracked
+  like the worklog, and add its row to `consumer-prose.tsv`.
 - **`fia-todo`, every interview round**: answer each question with its ➡️
   recommendation, the merge question included. A question with no
   recommendation takes the answer you would recommend from the findings.
@@ -322,15 +329,17 @@ Claude Code. With no rows, no such line.
 With a milestone, read its open issues once more. When none is left, say
 the milestone is implemented, with its URL; closing it is the operator's.
 Otherwise say it is not, and list each open issue with the outcome of its
-last try and the blockers filed for it outside the target. List the
-blockers added to the milestone, each with the issue it blocked.
+last try and its blockers filed outside the target or left unfiled as
+prose. List the blockers added to the milestone, each with the issue it blocked.
 
 With the board, list the Ready cards left alone (other repositories, pull
 requests, draft issues) and the issues this run filed and left for the next
 one.
 
-Then the environment actions handed to the operator, the merge whose `:qa`
-image was not verified when a stuck gate stopped the run, the
-`parallel:<n>` used, and the worklog's path. Each `fia-conductor` run
-already reported its defaults and findings; point to the worklog for them
-rather than repeating them.
+Then the prose fixes left unfiled, from `consumer-prose.tsv` (title, reason,
+the issues it came from), with each file's path and the command
+`/fia-outer-loop <that path>`, which asks about them; the environment
+actions handed to the operator, the merge whose `:qa` image was not verified
+when a stuck gate stopped the run, the `parallel:<n>` used, and the
+worklog's path. Each `fia-conductor` run already reported its defaults and
+findings; point to the worklog for them rather than repeating them.

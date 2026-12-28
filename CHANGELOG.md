@@ -2,6 +2,10 @@
 
 What each version of the `fia` plugin changes for a project that uses it, newest first.
 
+## 0.13.6
+
+- **fia-conductor**: on the Factory's own repository, the check of the fresh `:qa` image reads its commit from the registry with the plugin's `scripts/qa-commit.sh`, in seconds and with no download, and retries once a read that fails.
+
 ## 0.13.5
 
 - **plugin**: the plugin publishes this changelog, with an entry for each version from 0.12.0 on, and the README links to it from its paragraph on updating.

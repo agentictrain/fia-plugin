@@ -76,18 +76,18 @@ may be triggered on an image that lacks this merge.
    merge's image the same way, and release the gate. Then go to 6.
 5. A green push step does not prove that `:qa` still holds that build:
    something outside CI can push over it before the next run pulls it.
-   Run the image the Factory's workflow runs and read what it reports:
+   Read the commit of the image the Factory's workflow runs from its
+   registry, with `<sha>` the `headSha` that 1. printed:
 
    ```sh
    img=$(grep -oE '[^[:space:]"]+:qa' .github/workflows/factory.yml | head -1)
-   docker run --rm --pull always "$img" version
+   bash "<this skill's base directory>/../../scripts/qa-commit.sh" "$img" <sha>
    ```
 
-   It prints `fia version <branch> (commit <sha>, built <date>)`. The
-   branch must be the default branch and the SHA the merge commit's
-   (the `headSha` that 1. printed). Log the printed line in an `image` row.
-   When both match, release the gate. When either differs, keep the gate and
-   treat it as a Factory failure ("When the Factory fails").
+   Log its output in an `image` row. On exit 0, release the gate. When it
+   cannot read the commit, run it once more. On another commit, or a second
+   failed read, keep the gate and treat it as a Factory failure ("When the
+   Factory fails").
 6. With the gate released, wait for every push run of the merge commit:
    `wait.sh '^all completed$' 'sha=$(gh pr view <pr> -R "$REPO" --json mergeCommit --jq .mergeCommit.oid); gh run list -R "$REPO" --commit "$sha" --event push --json databaseId,workflowName,status,conclusion --jq "(.[] | [.status, (.conclusion // \"\"), (.databaseId | tostring), .workflowName] | join(\" \")), (if all(.[]; .status == \"completed\") then \"all completed\" else empty end)"'`,
    again until each workflow of `.github/workflows/` whose `push` trigger

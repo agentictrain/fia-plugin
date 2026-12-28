@@ -2,6 +2,10 @@
 
 What each version of the `fia` plugin changes for a project that uses it, newest first.
 
+## 0.13.7
+
+- **plugin**: a run of any skill on a plugin older than the public one starts with a line that names both versions and the commands to update, and the README's update steps end with `/reload-plugins` in place of a restart.
+
 ## 0.13.6
 
 - **fia-conductor**: on the Factory's own repository, the check of the fresh `:qa` image reads its commit from the registry with the plugin's `scripts/qa-commit.sh`, in seconds and with no download, and retries once a read that fails.

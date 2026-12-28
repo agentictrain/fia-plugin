@@ -92,7 +92,7 @@ claude plugin install fia --marketplace agentictrain/fia-plugin --scope project
 
 Auto-update is off by default for this marketplace, so a project keeps its
 installed version until somebody updates it. To update, run these from the
-root of the project, then restart Claude Code. [CHANGELOG.md](CHANGELOG.md) says
+root of the project, then run `/reload-plugins` in Claude Code. [CHANGELOG.md](CHANGELOG.md) says
 what each version changes.
 
 ```sh

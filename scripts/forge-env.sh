@@ -3,6 +3,7 @@
 #   SCRATCH=<dir> bash forge-env.sh                    target: the origin remote of the current directory
 #   SCRATCH=<dir> bash forge-env.sh <url|owner/repo>   target: that repository (CHECKOUT is left empty)
 #   bash forge-env.sh --repo <url|owner/repo>          print "<host> <repo>" only, write nothing
+# A run (not --repo) also prints one "Tell the operator: ..." line, last, when the plugin's own version is lower than the public one.
 # Never prints a remote URL: it can hold a credential.
 set -u
 only=
@@ -30,3 +31,12 @@ case $FORGE in
   github) gh auth status --hostname github.com >/dev/null 2>&1 ;;
   gitlab) glab auth status --hostname "$HOST" >/dev/null 2>&1 ;;
 esac && echo authenticated || echo "not authenticated on $HOST"
+version() { sed -n 's/.*"version": *"\([0-9][0-9.]*\)".*/\1/p' | head -n 1; }
+own=$(version < "$(dirname "${BASH_SOURCE[0]}")/../.claude-plugin/plugin.json" 2>/dev/null)
+public=$(curl -fsS --max-time 5 https://raw.githubusercontent.com/agentictrain/fia-plugin/HEAD/.claude-plugin/plugin.json 2>/dev/null | version)
+is_version='^[0-9]+\.[0-9]+\.[0-9]+$'
+if [[ $own =~ $is_version && $public =~ $is_version && $own != "$public" ]] \
+  && [ "$(printf '%s\n' "$own" "$public" | sort -V | head -n 1)" = "$own" ]; then
+  printf 'Tell the operator: fia plugin %s is running and %s is public. To update, run from the project'"'"'s root: claude plugin marketplace update fia-plugin && claude plugin update fia@fia-plugin --scope project, then /reload-plugins in Claude Code.\n' "$own" "$public"
+fi
+exit 0

@@ -526,7 +526,7 @@ otherwise have.
     skill run, a run on a customer tenant), or one observable only after a
     later build or event, stays an acceptance test, numbered like the
     others, and `## Tasks` gets an item "list AT<n> as a `Kind: check`
-    follow-up in the PR's `#### Follow-ups`" for each. The plan files it
+    follow-up in the PR's `## Follow-ups`" for each. The plan files it
     when the issue gets one; otherwise the coder does. Cover at least the
     main path and the most likely failure path. They say *what is checked*.
     How it is automated belongs under Tasks or Definition of done.

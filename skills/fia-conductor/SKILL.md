@@ -132,17 +132,17 @@ call prints its error JSON on stdout.
 | list open issues with label `<name>` | the same, with `--label "<name>"` | the same, with `&labels=<name, URL-encoded>` |
 | list label names | `gh label list -R "$REPO" --limit 200 --json name --jq '.[].name'` | `glab api "projects/$PROJECT_ENC/labels?per_page=100" \| jq -r '.[].name'` |
 | read an issue | `gh issue view <n> -R "$REPO" --json number,state,title,body,comments,labels` (always pass `--json`: without it `gh issue view` can fail with a Projects classic error) | `glab api "projects/$PROJECT_ENC/issues/<n>"`, and its comments: `glab api "projects/$PROJECT_ENC/issues/<n>/notes?per_page=100&sort=asc" \| jq '[.[] \| select(.system \| not) \| {id, author: .author.username, body}]'` |
-| wait for an issue to close after a merge | `for i in $(seq 6); do s=$(gh issue view <n> -R "$REPO" --json state --jq .state); [ "$s" = CLOSED ] && break; sleep 5; done; echo "$s"` | `for i in $(seq 6); do s=$(glab api "projects/$PROJECT_ENC/issues/<n>" \| jq -r .state); [ "$s" = closed ] && break; sleep 5; done; echo "$s"` |
+| wait for an issue to close after a merge | `wait.sh '^CLOSED$' 'gh issue view <n> -R "$REPO" --json state --jq .state'` | `wait.sh '^closed$' 'glab api "projects/$PROJECT_ENC/issues/<n>" \| jq -r .state'` |
 | add label `<l>` / remove label `<l>` | `gh issue edit <n> -R "$REPO" --add-label "<l>"` / `--remove-label "<l>"` | `glab api --method PUT "projects/$PROJECT_ENC/issues/<n>"` with `{"add_labels": "<l>"}` / `{"remove_labels": "<l>"}` |
 | comment on an issue | `gh issue comment <n> -R "$REPO" --body "<text>"` | `glab api --method POST "projects/$PROJECT_ENC/issues/<n>/notes"` with `{"body": "<text>"}` |
 | comment on an issue from a Markdown file `<md>` | `gh issue comment <n> -R "$REPO" --body-file <md>` | `jq -n --rawfile body <md> '{body: $body}' > <md>.json`, then `glab api --method POST "projects/$PROJECT_ENC/issues/<n>/notes"` with `<md>.json` |
 | close an issue | `gh issue close <n> -R "$REPO" --comment "<text>"` | comment, then `glab api --method PUT "projects/$PROJECT_ENC/issues/<n>"` with `{"state_event": "close"}` |
 | read a plan | the secret gist the plan comment links: `gh gist view <id> --raw` | the project snippet the plan comment links: `glab api "projects/$PROJECT_ENC/snippets/<id>/raw"` |
-| find the Factory run of an issue | take the UTC time of your action (`date -u +%FT%TZ`) as `<since>`, then `for i in $(seq 4); do id=$(gh issue view <n> -R "$REPO" --json comments \| jq -r --arg s "<since>" '[.comments[] \| select(.createdAt > $s and (.body \| startswith("🏭 Factory pipeline started: ")))] \| last \| .body // "" \| capture("factory-run id=(?<id>[0-9]+)").id'); [ -n "$id" ] && break; sleep 30; done; echo "${id:-none}"`: the id it prints is the run. When it prints `none`, run it once more; after two `none`, see "No run-link comment on GitHub" | the newest `🏭 Factory pipeline started: <url>` comment on the issue posted after your action; the pipeline id ends the URL. Trigger pipelines: `glab api "projects/$PROJECT_ENC/pipelines?source=trigger&per_page=5"` |
-| wait for a run (see "Waiting") | `for i in $(seq 4); do s=$(gh run view <id> -R "$REPO" --json status --jq .status); [ "$s" = completed ] && break; sleep 30; done; echo "$s"`, again until it prints `completed` (the `watch` subcommand can exit 0 while the run is still `in_progress`) | `for i in $(seq 4); do s=$(glab api "projects/$PROJECT_ENC/pipelines/<id>" \| jq -r .status); case $s in success\|failed\|canceled\|skipped) break;; esac; sleep 30; done; echo "$s"`, again until it prints `success`, `failed`, `canceled` or `skipped` |
+| find the Factory run of an issue | take the UTC time of your action (`date -u +%FT%TZ`) as `<since>`, then `wait.sh '^[0-9]+$' 'gh issue view <n> -R "$REPO" --json comments --jq ".comments[] \| select(.createdAt > \"<since>\" and (.body \| startswith(\"🏭 Factory pipeline started: \"))) \| .body" \| grep -oE "factory-run id=[0-9]+" \| tail -1 \| grep -oE "[0-9]+$" \|\| echo none'`: the id it prints is the run. When it prints `none`, run it once more; after two `none`, see "No run-link comment on GitHub" | the newest `🏭 Factory pipeline started: <url>` comment on the issue posted after your action; the pipeline id ends the URL. Trigger pipelines: `glab api "projects/$PROJECT_ENC/pipelines?source=trigger&per_page=5"` |
+| wait for a run (see "Waiting") | `wait.sh '^completed$' 'gh run view <id> -R "$REPO" --json status --jq .status'`, again until it prints `completed` (the `watch` subcommand can exit 0 while the run is still `in_progress`) | `wait.sh '^(success\|failed\|canceled\|skipped)$' 'glab api "projects/$PROJECT_ENC/pipelines/<id>" \| jq -r .status'`, again until it prints `success`, `failed`, `canceled` or `skipped` |
 | a run's jobs | `gh run view <id> -R "$REPO" --json conclusion,jobs` | `glab api "projects/$PROJECT_ENC/pipelines/<id>/jobs" \| jq '[.[] \| {id, name, stage, status}]'` |
 | a job's log | `gh api "repos/$REPO/actions/jobs/<job-id>/logs"` (`gh run view --log-failed` can fail with a permission error on its cache) | `glab api "projects/$PROJECT_ENC/jobs/<job-id>/trace"` |
-| rerun a job | `gh run rerun -R "$REPO" --job <job-id>`, then "wait for a run" on the same `<id>`, then "a run's jobs" again and read the rerun job's log ("a job's log") with the job id that list now shows | `glab api --method POST "projects/$PROJECT_ENC/jobs/<job-id>/retry"`: the new job id is `.id`. Wait for it: `for i in $(seq 4); do s=$(glab api "projects/$PROJECT_ENC/jobs/<new id>" \| jq -r .status); case $s in success\|failed\|canceled) break;; esac; sleep 30; done; echo "$s"`, again until it prints `success`, `failed` or `canceled`; then read `glab api "projects/$PROJECT_ENC/jobs/<new id>/trace"` |
+| rerun a job | `gh run rerun -R "$REPO" --job <job-id>`, then "wait for a run" on the same `<id>`, then "a run's jobs" again and read the rerun job's log ("a job's log") with the job id that list now shows | `glab api --method POST "projects/$PROJECT_ENC/jobs/<job-id>/retry"`: the new job id is `.id`. Wait for it: `wait.sh '^(success\|failed\|canceled)$' 'glab api "projects/$PROJECT_ENC/jobs/<new id>" \| jq -r .status'`, again until it prints `success`, `failed` or `canceled`; then read `glab api "projects/$PROJECT_ENC/jobs/<new id>/trace"` |
 | open PR or MR of a branch | `gh pr list -R "$REPO" --state open --head <branch> --json number,url,title` | `glab api "projects/$PROJECT_ENC/merge_requests?state=opened&source_branch=<branch, URL-encoded>" \| jq '[.[] \| {number: .iid, url: .web_url, title}]'` |
 | the CI configured for a PR or MR `<mr>` (after `git -C "$CHECKOUT" fetch -q origin`; needs "the changed files of a PR or MR") | `git -C "$CHECKOUT" ls-tree --name-only origin/<default branch> .github/workflows/`, then `git -C "$CHECKOUT" show origin/<default branch>:<file>` for each file but `factory.yml`. A workflow counts when a `pull_request`, `pull_request_target` or `push` trigger under `on:` would start for the PR's files: it has no `paths` or `paths-ignore`, or its `paths` match at least one changed file, or its `paths-ignore` do not match all of them (GitHub's filter-pattern syntax). Configured when some workflow counts, and the workflows that count are those step 5 waits for; not configured when none does, and then name the workflow and the filter that matches none of the files as evidence | `git -C "$CHECKOUT" show origin/<default branch>:.gitlab-ci.yml`: not configured when the file is missing, when its `workflow: rules` start a pipeline only for `$CI_PIPELINE_SOURCE == "trigger"`, when every job in it is the Factory's `factory` job or comes from `.gitlab/factory-ci.yml`, or when no other job counts. A job counts when one of its `rules` matches without a `changes:` clause or with a `changes:` matching at least one changed file; for `only:`/`except:`, a `changes:` there counts unless it clearly matches no changed file. Name the `changes:` that matches none of the files as evidence |
 | the CI runs of a PR or MR | `gh run list -R "$REPO" --branch <branch> --limit 20 --json databaseId,workflowName,status,conclusion,headSha`: the first row of a workflow is its newest run, and a run's `workflowName` is its file's `name:`, or the file's path when it has none | `glab api "projects/$PROJECT_ENC/merge_requests/<mr>/pipelines" \| jq '[.[] \| {id, status, sha, source}]'`: the first pipeline of each `source` is its newest |
@@ -375,20 +375,21 @@ into a worktree.
 
 An issue agent waits in the foreground, because a sub-agent that ends its
 turn to wait for a notification ends. Every wait (a Factory run, a CI run,
-the `ci` run of a merge, the `:qa` gate) is one Bash call with `timeout`
-set to `600000` that loops at most 4 times, 30 seconds apart, and prints
-the last state it read, as in "wait for a run". The call holds only the
-loop and the `echo` of that state: read jobs or a log in the next call.
-When it ends before the awaited state, run it again. A call this short
-stays in the foreground even in a background sub-agent, where Claude Code
-moves a call past 180 seconds to the background, so that the prompt cache stays warm.
+the `ci` run of a merge, the `:qa` gate, a check job) is one Bash call with
+`timeout` set to `600000` that runs this and nothing else (each wait
+below names it `wait.sh '<done regex>' '<read command>'`):
+`SCRATCH=<that path> bash "<this skill's base directory>/../../scripts/wait.sh" '<done regex>' '<read command>'`.
+It sources `forge.env`, runs the read command up to 4 times, 30 seconds
+apart, until a line of its output matches the done regex (`grep -E`), and
+prints the last output. When that output does not match, run the same call
+again. The call ends within the 180 seconds past which Claude Code moves a
+call to the background.
 
 When a wait's call still returns `Command was moved to the background (ID:
 <id>)`, stop that task (TaskStop with `<id>`), log a row in the wait's
 phase (`build`, `ci`, `gate`, `validate`…) that names the move and `<id>`,
-and run the same wait again in the foreground with a loop of 3 times. Your
-own foreground call is the wait: the moved task's notification plays no
-part in it.
+and run the same wait again as it is. Your own foreground call is the wait:
+the moved task's notification plays no part in it.
 
 ### 1. Pick
 
@@ -565,12 +566,10 @@ gate again first.
 
 The PR or MR says `Closes #N`, so the merge closes the issue, a few
 seconds after it. Check that it did with "wait for an issue to close after
-a merge", one foreground Bash call that reads it up to 6 times, 5 seconds
-apart. Only when it still prints an open state, log `#N: still open after
-merge` and close it with a comment that links the PR or MR ("close an
-issue"). Then remove `$SCRATCH/wt-issue-N`
-and the local `factory/issue-N` branch, as in "Local trees", if the run
-made them.
+a merge", once. Only when it still prints an open state, log `#N: still open
+after merge` and close it with a comment that links the PR or MR ("close an
+issue"). Then remove `$SCRATCH/wt-issue-N` and the local `factory/issue-N`
+branch, as in "Local trees", if the run made them.
 
 ### 6b. Wait for the fresh `:qa` image (self only)
 

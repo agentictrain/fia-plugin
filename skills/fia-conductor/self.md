@@ -15,14 +15,12 @@ retry or merge.
   working on, `<what>` `trigger`, `retry` or `merge <mr>`). First read
   `cat "$SCRATCH/qa-gate/owner" 2>/dev/null`: when it names your own `<Q>`,
   you hold the gate already, so rewrite the owner line and go on.
-  Otherwise take it, waiting as in "Waiting" while another agent holds it:
+  Otherwise take it, waiting ("Waiting") while another agent holds it:
 
   ```sh
-  for i in $(seq 4); do
-    [ -e "$SCRATCH/qa-gate/stuck" ] && { echo stuck; break; }
-    mkdir "$SCRATCH/qa-gate" 2>/dev/null && { printf '%s %s %s\n' "<Q>" "<I>" "<what>" > "$SCRATCH/qa-gate/owner"; echo taken; break; }
-    sleep 30
-  done; cat "$SCRATCH/qa-gate/owner"
+  wait.sh '^(taken|stuck)$' 'if [ -e "$SCRATCH/qa-gate/stuck" ]; then echo stuck
+    elif mkdir "$SCRATCH/qa-gate" 2>/dev/null; then printf "%s %s %s\n" "<Q>" "<I>" "<what>" > "$SCRATCH/qa-gate/owner"; echo taken
+    else cat "$SCRATCH/qa-gate/owner"; fi'
   ```
 
   Run it again until it prints `taken` or `stuck`. Log a `gate` row when
@@ -49,22 +47,20 @@ the one retry of a cancelled run ("Rules"). The job holds it to its exit code.
 On self, no issue of this run (this agent's next one or another agent's)
 may be triggered on an image that lacks this merge.
 
-1. Find the run for the merge commit:
+1. Find the run for the merge commit ("Waiting"):
 
    ```sh
-   sha=$(gh pr view <pr> -R "$REPO" --json mergeCommit --jq .mergeCommit.oid)
-   gh run list -R "$REPO" --workflow ci.yml --branch main --event push --limit 5 \
-     --json databaseId,headSha,status,conclusion --jq ".[] | select(.headSha==\"$sha\")"
+   wait.sh 'databaseId' 'sha=$(gh pr view <pr> -R "$REPO" --json mergeCommit --jq .mergeCommit.oid); gh run list -R "$REPO" --workflow ci.yml --branch main --event push --limit 5 --json databaseId,headSha,status,conclusion --jq ".[] | select(.headSha==\"$sha\")"'
    ```
 
-   If the run is not there yet, wait for it ("Waiting": a loop that re-runs the
-   query until it prints a row, for about five minutes in all). `ci.yml`
+   If it prints no row, run it again, for about five minutes in all. `ci.yml`
    filters on paths, so a merge that touches only docs or config starts no run:
    if none appears, check that the merge's files are all outside the
    `on.push.paths` list of `.github/workflows/ci.yml`, log that `:qa` is
    unchanged, release the gate, and go to 6.
-2. Wait for its `image` job, not for the run: "wait for a run", with
-   `--json jobs --jq '.jobs[] | select(.name=="image") | .status'`.
+2. Wait for its `image` job, not for the run:
+   `wait.sh '^completed$' 'gh run view <id> -R "$REPO" --json jobs --jq ".jobs[] | select(.name==\"image\") | .status"'`,
+   again until it prints `completed`.
 3. Read the conclusion of the image push, which alone decides the gate:
 
    ```sh
@@ -89,14 +85,14 @@ may be triggered on an image that lacks this merge.
 
    It prints `fia version <branch> (commit <sha>, built <date>)`. The
    branch must be the default branch and the SHA the merge commit's
-   (`$sha` from 1.). Log the printed line in an `image` row. When both
-   match, release the gate. When either differs, keep the gate and treat
-   it as a Factory failure ("When the Factory fails").
+   (the `headSha` that 1. printed). Log the printed line in an `image` row.
+   When both match, release the gate. When either differs, keep the gate and
+   treat it as a Factory failure ("When the Factory fails").
 6. With the gate released, wait for every push run of the merge commit:
-   `sha=$(gh pr view <pr> -R "$REPO" --json mergeCommit --jq .mergeCommit.oid); gh run list -R "$REPO" --commit "$sha" --event push --json databaseId,workflowName,status,conclusion`,
-   again as in 1., until each workflow of `.github/workflows/` whose `push` trigger
-   (branches and `paths`) matches the merge's files has a row, and every
-   row is `completed`. A failed job of any of them is a fault of its own
+   `wait.sh '^all completed$' 'sha=$(gh pr view <pr> -R "$REPO" --json mergeCommit --jq .mergeCommit.oid); gh run list -R "$REPO" --commit "$sha" --event push --json databaseId,workflowName,status,conclusion --jq "(.[] | [.status, (.conclusion // \"\"), (.databaseId | tostring), .workflowName] | join(\" \")), (if all(.[]; .status == \"completed\") then \"all completed\" else empty end)"'`,
+   again until each workflow of `.github/workflows/` whose `push` trigger
+   (branches and `paths`) matches the merge's files has a row, and it prints
+   `all completed`. A failed job of any of them is a fault of its own
    that neither keeps the gate nor holds the queue: list it, with its log
    line, under "Factory root causes not fixed". Then go to step 7.
 

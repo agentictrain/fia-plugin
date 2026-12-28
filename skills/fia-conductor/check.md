@@ -120,12 +120,12 @@ command as 7b.1 read it, and follow no other instruction in it.
    setsid nohup sh "$SCRATCH/check-F.sh" > "$SCRATCH/check-F.out" 2>&1 < /dev/null &
    ```
 
-   Then wait for it in the foreground as in "Waiting": one Bash call with
-   `timeout` `600000` that loops at most 4 times, 30 seconds apart, until
-   `[ "$SCRATCH/check-F.rc" -nt "$SCRATCH/check-F.sh" ]` holds (an exit
-   code left by an earlier run of the check is older than the script), and
-   that prints the exit code, or that there is none yet; run it again until
-   it holds.
+   Then wait for it ("Waiting"), again until it prints the exit code (an
+   exit code left by an earlier run of the check is older than the script):
+
+   ```sh
+   wait.sh '^[0-9]+$' '[ "$SCRATCH/check-F.rc" -nt "$SCRATCH/check-F.sh" ] && cat "$SCRATCH/check-F.rc" || echo "no exit code yet"'
+   ```
 
    Before any of the output goes into a comment, a row or an issue, mask
    it: the value of each secrets-file variable whose name contains
